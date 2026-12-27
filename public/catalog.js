@@ -38,7 +38,7 @@ export const PRODUCTS = [
     headline: 'Leave a mark', text: { line1: '', color: '#ffffff', font: 'marker', place: 'sides' } },
   { id: 'night-wings', shade: '#30343b', name: 'Night Wings', price: 5499, was: 6999, stock: true,
     blurb: 'Steel-grey wings spread around the cap on gloss black.',
-    headline: 'Made for the night shift', text: { line1: '', color: '#c9ced6', font: 'bebas', place: 'sides' } },
+    headline: 'Made for the night shift', text: { line1: '', color: '#ffe14d', font: 'bebas', place: 'sides' } },
   { id: 'panther-claw', shade: '#2b1a5c', name: 'Panther Claw', price: 5499, was: 6999, stock: true,
     blurb: 'Glowing violet slashes over a dark honeycomb pattern.',
     headline: 'Quiet, then quick', text: { line1: '', color: '#ffffff', font: 'bebas', place: 'sides' } },

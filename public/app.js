@@ -228,6 +228,28 @@ function landing() {
   }, 900);
 }
 
+// The bike in the customer's colour, whose tank changes softly into the cover and back. Stops changing once the customer takes over.
+function morph(box, design, custom, b) {
+  const P = PHOTOS[b], [x0, y0, x1, y1] = P.box, c = colourOf(b), pc = (v, of) => (v / of * 100).toFixed(3) + '%';
+  box.innerHTML = `<div class="morph" style="aspect-ratio:${P.w}/${P.h};--way:${P.dir < 0 ? 100 : 260}deg"><img src="${photo(b, c.id)}" alt="${BIKES[b].name} in ${esc(c.name)}" width="${P.w}" height="${P.h}">
+    <canvas role="img" style="left:${pc(x0, P.w)};top:${pc(y0, P.h)};width:${pc(x1 - x0, P.w)};height:${pc(y1 - y0, P.h)}"></canvas></div>
+    <button type="button" class="flip" aria-pressed="false" hidden>With cover</button>`;
+  const el = $('.morph', box), pic = $('canvas', el), btn = $('.flip', box);
+  let auto = !calm.matches, ready = false, wait;
+  const wear = on => { el.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); };
+  const loop = on => { clearTimeout(wait); if (!el.isConnected || !auto) return; if (!document.hidden) wear(on); wait = setTimeout(loop, on ? 6000 : 3200, document.hidden ? on : !on); };
+  const hold = on => { auto = false; clearTimeout(wait); wear(on); };
+  btn.onclick = () => hold(!el.classList.contains('on'));
+  const paint = latest(async c => {
+    await (await engine()).onBike(pic, { design, custom: c, bike: b });
+    pic.setAttribute('aria-label', `The same bike wearing the ${findProduct(design).name} cover, text: ${words(cleanCustom(c)) || 'none'}`);
+    if (ready) return;
+    ready = true; btn.hidden = false;
+    if (auto) wait = setTimeout(loop, 900, true); else wear(true);
+  });
+  paint(custom);
+  return { paint, hold };
+}
 const SAMPLE = 'YOUR NAME'; // shown on the home page until the customer types their own
 function home() {
   const B = BIKES[bike], list = productsFor(bike), top = list[0];
@@ -264,14 +286,14 @@ function home() {
     </div><a class="btn" href="/${bike}/shop">View all ${B.short} covers</a></div></section>
   <section class="wrap faq"><h2>Questions</h2><div>${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`;
 
-  const inp = $('#try'), show = turnable($('#stage'), { design: top.id, custom: { ...top.text, line1: SAMPLE }, bike }, () => `${top.name} preview`);
+  const inp = $('#try'), hero = morph($('#stage'), top.id, { ...top.text, place: 'sides', line1: SAMPLE }, bike);
   const draw = () => {
     const v = inp.value, has = v.trim();
-    show({ ...top.text, line1: has ? v : SAMPLE });
+    hero.paint({ ...top.text, place: 'sides', line1: has ? v : SAMPLE });
+    hero.hold(true); // keep the cover on while they try their name
     $('#go').href = `/${bike}/product/${top.id}` + (has ? '?text=' + encodeURIComponent(v) : '');
   };
   inp.addEventListener('input', draw);
-  draw();
 }
 
 function shop() {

@@ -81,14 +81,22 @@ main:focus{outline:0}
 
 .hero{background:var(--hero);color:#fff;overflow:hidden;position:relative}
 .hero:before{content:"";position:absolute;inset:0;background:var(--panel);clip-path:polygon(58% 0,100% 0,100% 100%,46% 100%)}
-.hero .wrap{position:relative;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:32px;min-height:min(700px,calc(100vh - 114px));padding-block:40px}
+.hero .wrap{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:32px;min-height:min(700px,calc(100vh - 114px));padding-block:40px}
 .hero h1{font-size:clamp(50px,7.4vw,108px);line-height:.88}
 .hero p{font-size:18px;max-width:38ch;margin:20px 0 24px;color:#dcdcde}
 .hero label{display:block;font-weight:600;margin-bottom:6px}
 .hero input{width:100%;max-width:360px;height:54px;border:2px solid #fff;background:#fff;color:#000;padding:0 14px;font-size:19px;border-radius:0}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
-.stage{display:grid;place-items:center;--cap:var(--panel)}
-.stage .cover{height:min(600px,72vh);width:auto;max-width:100%;aspect-ratio:4/5;cursor:grab}
+@property --m{syntax:"<percentage>";inherits:false;initial-value:0%}
+.stage{display:grid;justify-items:center;gap:14px;min-width:0;margin-right:min(0px,(1320px - 100vw)/2)}
+.morph{position:relative;width:100%;max-width:min(960px,98vh)}
+.morph img{display:block;width:100%;height:auto}
+.morph canvas{position:absolute;--m:0%;transition:--m 1.9s cubic-bezier(.45,.05,.35,1);-webkit-mask-image:linear-gradient(var(--way),#000 calc(var(--m) - 45%),transparent var(--m));mask-image:linear-gradient(var(--way),#000 calc(var(--m) - 45%),transparent var(--m))}
+.morph.on canvas{--m:145%}
+.flip{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;border:2px solid #111;background:#fff;color:#111;font-weight:600}
+.flip[hidden]{display:none}
+.flip:before{content:"";width:34px;height:18px;border-radius:9px;background:radial-gradient(circle at 9px 9px,#fff 6px,transparent 6.5px) #8a8d92;transition:background-position .3s,background-color .3s}
+.flip[aria-pressed=true]:before{background:radial-gradient(circle at 25px 9px,#fff 6px,transparent 6.5px) #111}
 
 .marq{border-block:1px solid var(--line);overflow:hidden;white-space:nowrap;padding:13px 0;font-size:15px;font-weight:500;text-transform:uppercase}
 .marq div{display:inline-block;animation:slide 60s linear infinite}
@@ -166,7 +174,12 @@ details p{padding:0 4px 18px;max-width:65ch;color:var(--mute)}
 .bb .btn{white-space:nowrap}
 #pull svg{width:20px;height:20px;margin:-2px -8px -2px 8px;fill:none;stroke:currentColor;stroke-width:3;transition:transform .2s}
 #pull[aria-expanded=true] svg{transform:rotate(180deg)}
-.pdp:not(.open) .view{position:relative;height:clamp(500px,calc(100vh - 215px),900px)}
+/* closed: 3D view and bike side by side; the tabs come back when the options take half the page */
+.pdp:not(.open) .view{position:relative;height:clamp(500px,calc(100vh - 215px),900px);display:grid;grid-template:minmax(0,1fr) auto/repeat(2,minmax(0,1fr));gap:0 28px}
+.pdp:not(.open) .tabs{display:none}
+.pdp:not(.open) .view .cov{display:block}
+.pdp:not(.open) .view .onb{display:flex}
+.pdp:not(.open) .pt{grid-column:1/-1}
 .pdp.open .opts{animation:pull .28s ease-out}
 @keyframes pull{from{transform:translateX(60px);opacity:0}}
 .oh{display:flex;align-items:center;justify-content:space-between}
@@ -269,7 +282,7 @@ details p{padding:0 4px 18px;max-width:65ch;color:var(--mute)}
   .logo{font-size:25px}
   .hero:before{clip-path:polygon(0 68%,100% 54%,100% 100%,0 100%)}
   .hero .wrap{grid-template-columns:1fr;padding-block:32px 40px}
-  .stage .cover{height:400px}
+  .stage{margin-right:0}
   .grid{grid-template-columns:1fr 1fr}
   .grid.rail{grid-template-columns:none;grid-auto-columns:72%}
   .card .pic{padding:16px}
@@ -288,7 +301,8 @@ details p{padding:0 4px 18px;max-width:65ch;color:var(--mute)}
   .bb{flex-basis:100%}
   .bb .btn{flex:1;padding-inline:12px}
   .opts{order:2}
-  .pdp:not(.open) .view{height:56vh;min-height:400px}
+  .pdp:not(.open) .buy{order:0}
+  .pdp:not(.open) .view{order:1;height:auto;grid-template:44vh auto auto/minmax(0,1fr);gap:14px 0}
   .pdp.open .buy{display:none}
   @keyframes pull{from{transform:translateY(60px);opacity:0}}
   .view{height:62vh;min-height:430px;padding:8px 12px 10px;z-index:5;border-bottom:1px solid var(--line)}
