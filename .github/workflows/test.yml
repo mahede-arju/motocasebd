@@ -14,3 +14,42 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm i --no-save --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node e2e/shop.mjs ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.browser }}
+          path: shots
+          retention-days: 5
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t motocasebd .
+      - name: Starts, keeps its data after a restart, and reports healthy
+        run: |
+          docker run -d --name shop -p 3000:3000 -v shop-data:/data motocasebd
+          sleep 5
+          curl -fsS localhost:3000/api/health
+          curl -fsS localhost:3000/ | grep -q MotocaseBD
+          curl -fsS -H 'Content-Type: application/json' -d '{"email":"a@example.com"}' localhost:3000/api/subscribe
+          docker restart shop && sleep 5
+          curl -fsS localhost:3000/api/health
+          docker exec shop ls /data | grep store.db
+          for i in $(seq 1 12); do [ "$(docker inspect -f '{{.State.Health.Status}}' shop)" = healthy ] && exit 0; sleep 5; done
+          docker logs shop | sed -E 's/(password: ).*/\1[hidden]/'; exit 1

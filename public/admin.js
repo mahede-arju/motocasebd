@@ -94,7 +94,7 @@ async function order(id) {
     const hello = `Hello ${o.name}, this is MotocaseBD about your order ${o.id} (${o.items.map(i => `${i.qty} × ${i.name} for ${BIKES[i.bike]?.name ?? i.bike}, ${words(i.custom) ? `text: ${words(i.custom)}` : 'no text'}`).join('; ')}). Total ${o.total} taka, cash on delivery. Is this correct?`;
     el.innerHTML = `<div class="head"><div><h1>${esc(o.id)}</h1>${chip(o.status)}</div><div class="noprint">${NEXT[o.status] ? `<button class="btn" data-to="${NEXT[o.status]}">Mark as ${STATUS[NEXT[o.status]].toLowerCase()}</button>` : ''}<button class="btn line" id="print">Print</button></div></div>
       <p class="muted">Placed ${when(o.created)}. <span class="only-print">Status: ${STATUS[o.status]}</span></p>
-      <div class="split"><div>${o.items.map((i, n) => { const c = cleanCustom(i.custom); return `<section class="job"><h3>${esc(i.name)} × ${i.qty}</h3><div class="shots">${['angle', 'top', 'left', 'right'].map(v => `<figure><canvas class="cover" data-shot="${n},${v}"></canvas>${v[0].toUpperCase() + v.slice(1)}</figure>`).join('')}</div>
+      <div class="split"><div>${o.items.map((i, n) => { const c = cleanCustom(i.custom); return `<section class="job"><h2>${esc(i.name)} × ${i.qty}</h2><div class="shots">${['angle', 'top', 'left', 'right'].map(v => `<figure><canvas class="cover" data-shot="${n},${v}"></canvas>${v[0].toUpperCase() + v.slice(1)}</figure>`).join('')}</div>
         <dl><dt>Bike</dt><dd>${esc(i.bikeName)}</dd><dt>Line one</dt><dd>${esc(c.line1) || 'none'}</dd><dt>Line two</dt><dd>${esc(c.line2) || 'none'}</dd>${words(c) ? `<dt>Lettering</dt><dd>${FONTS[c.font].label}, ${COLORS[c.color]}</dd><dt>Position</dt><dd>${PLACES[c.place].label}, size ${c.size}%, tilt ${c.tilt}°</dd>` : ''}<dt>Price</dt><dd>${tk(i.price)}</dd></dl>${textForm(c, n)}</section>`; }).join('')}</div>
       <div><h2>Customer</h2><p><b>${esc(o.name)}</b><br>${esc(o.phone)}</p><p class="addr">${esc(o.address)}</p><p>${esc(SITE.delivery[o.zone]?.label ?? o.zone)}</p>${o.note ? `<p class="note">Customer note: ${esc(o.note)}</p>` : ''}
         <div class="save noprint"><a class="btn line" href="tel:${esc(o.phone)}">Call</a><a class="btn line" target="_blank" rel="noopener" href="https://wa.me/88${esc(o.phone)}?text=${encodeURIComponent(hello)}">WhatsApp</a><button class="btn line" id="copy">Copy address</button></div>
@@ -118,7 +118,7 @@ async function order(id) {
 /* ---------- designs ---------- */
 function designs(q) {
   const bike = Object.hasOwn(BIKES, q.get('bike') ?? '') ? q.get('bike') : 'hunter', off = PRODUCTS.filter(p => !Object.values(BIKES).some(b => b.designs.includes(p.id)));
-  const row = (p, n, len) => `<div class="prod">${thumb(p.id, bike)}<div><h3><a href="#design/${esc(p.id)}">${esc(p.name)}</a></h3><span class="muted">${tk(p.price)}${p.was ? `, was ${tk(p.was)}` : ''}</span></div>${p.stock ? '<span></span>' : '<span class="st">Sold out</span>'}
+  const row = (p, n, len) => `<div class="prod">${thumb(p.id, bike)}<div><h2><a href="#design/${esc(p.id)}">${esc(p.name)}</a></h2><span class="muted">${tk(p.price)}${p.was ? `, was ${tk(p.was)}` : ''}</span></div>${p.stock ? '<span></span>' : '<span class="st">Sold out</span>'}
     ${n === undefined ? '' : `<div class="mv"><button data-mv="${n},-1" aria-label="Move ${esc(p.name)} up" ${n ? '' : 'disabled'}>↑</button><button data-mv="${n},1" aria-label="Move ${esc(p.name)} down" ${n < len - 1 ? '' : 'disabled'}>↓</button></div>`}</div>`;
   const list = BIKES[bike].designs;
   el.innerHTML = `<div class="head"><h1>Designs</h1><div><a class="btn" href="#design/new">Add a design</a></div></div>
@@ -219,7 +219,7 @@ async function route() {
 }
 async function start() {
   const s = await call('settings'); settle(s.settings);
-  side.innerHTML = `<a class="logo" href="/" target="_blank" aria-label="Open the shop">Motocase<b>BD</b></a>${Object.entries(MENU).map(([k, v]) => `<a href="#${k}">${v}${['orders', 'messages'].includes(k) ? '<b></b>' : ''}</a>`).join('')}<div class="end"><button id="out">Sign out</button></div>`;
+  side.innerHTML = `<a class="logo" href="/" target="_blank" title="Open the shop">Motocase<b>BD</b></a>${Object.entries(MENU).map(([k, v]) => `<a href="#${k}">${v}${['orders', 'messages'].includes(k) ? '<b></b>' : ''}</a>`).join('')}<div class="end"><button id="out">Sign out</button></div>`;
   side.hidden = false; document.body.classList.add('in');
   $('#out').onclick = e => run(e.target, async () => { await call('logout', {}); signIn(); });
   refresh().catch(() => {}); await route();

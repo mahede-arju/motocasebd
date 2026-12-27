@@ -46,9 +46,9 @@ async function body(req, max = 30000) {
 const hits = new Map(), wrong = new Map();
 setInterval(() => { hits.clear(); wrong.clear(); }, 600000).unref();
 const ipOf = req => (proxied && req.headers['x-forwarded-for']?.split(',').at(-1).trim()) || req.socket.remoteAddress;
-function limit(req) {
+function limit(req) { // generous, because many phones can share one address on a mobile network
   const ip = ipOf(req), c = (hits.get(ip) || 0) + 1; hits.set(ip, c);
-  if (c > 40) throw new Bad('Too many requests. Try again in a few minutes.', 429);
+  if (c > 150) throw new Bad('Too many requests. Try again in a few minutes.', 429);
 }
 const tokenOf = req => (req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith('mc_admin='))?.slice(9);
 const cookie = (req, value, age) => ({ 'Set-Cookie': `mc_admin=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure(req) ? '; Secure' : ''}` });

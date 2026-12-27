@@ -69,3 +69,7 @@ somewhere else as well. It holds customers' names, phone numbers and addresses, 
 - `public/vendor`: three.js (MIT licence).
 
 `npm test` starts the real server with an empty data folder and checks orders, prices, sign-in and the admin panel's API.
+
+`e2e/shop.mjs` clicks through the whole shop and admin panel in a real browser. GitHub runs it in Chromium, Firefox and WebKit
+(Safari's engine) on every push, and builds the container. To run it yourself: `npm i --no-save playwright`,
+`npx playwright install chromium`, `node e2e/shop.mjs chromium`.

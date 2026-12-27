@@ -2,3 +2,5 @@
 data
 .env
 test
+e2e
+.github

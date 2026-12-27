@@ -304,7 +304,7 @@ function shop() {
     <label>To ৳<input type="number" name="hi" min="0" step="500"></label>
     <button type="reset" class="lnk">Clear</button><span class="n" role="status"></span>
     <label>Sort <select name="sort"><option value="">Featured</option><option value="lo">Price, low to high</option><option value="hi">Price, high to low</option><option value="az">Name, A to Z</option><option value="za">Name, Z to A</option></select></label>
-  </form><div class="grid" id="list"></div>`;
+  </form><h2 class="sr">Covers</h2><div class="grid" id="list"></div>`;
   const f = $('#tools');
   const sorts = {
     lo: (a, b) => a.price - b.price, hi: (a, b) => b.price - a.price,
@@ -488,7 +488,7 @@ function missing() {
 
 /* ---------- frame ---------- */
 const notice = !SITE.open ? SITE.closedNote || 'We are not taking orders right now.' : SITE.notice || (SITE.offer.amount ? `Buy any ${SITE.offer.minQty} and get ${tk(SITE.offer.amount)} off` : '');
-$('#top').innerHTML = `${notice ? `<div class="ann">${esc(notice)}</div>` : ''}
+$('#top').innerHTML = `${notice ? `<section class="ann" aria-label="Notice">${esc(notice)}</section>` : ''}
 <header class="bar"><div class="wrap">
   <button class="ico" id="menu" aria-label="Menu" aria-expanded="false">${icon('<path d="M3 6h18M3 12h18M3 18h18"/>')}</button>
   <a class="logo" href="/">Motocase<b>BD</b></a>

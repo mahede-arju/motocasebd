@@ -53,7 +53,7 @@
 .job{padding:18px 0}
 .job+.job{border-top:1px solid var(--line)}
 .job details:first-of-type{border-block:0}
-.job h3{font-size:22px}
+.job h2{margin:0}
 .job dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:10px 0}
 .job dt{color:var(--mute)}
 .job dd{margin:0;font-weight:600;overflow-wrap:anywhere}
@@ -67,7 +67,7 @@
 .prods{display:grid;gap:0;border-top:1px solid var(--line)}
 .prod{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .prod .cover{width:64px;height:80px;background:var(--tile);filter:none}
-.prod h3{font-size:20px}
+.prod h2{font-size:20px;margin:0}
 .mv{display:flex;gap:4px}
 .mv button{width:38px;height:38px;border:1px solid var(--line);background:none}
 .mv button:disabled{opacity:.3;cursor:default}
