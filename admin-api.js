@@ -6,6 +6,7 @@ import { SITE, BIKES, PRODUCTS, THEMES, FONTS, COLORS, applySettings, cleanCusto
 import { PAGE_IDS } from './public/pages.js';
 
 export const STATUSES = ['new', 'confirmed', 'making', 'shipped', 'delivered', 'cancelled'];
+export const PB_STATUSES = ['new', 'contacted', 'ordered', 'cancelled'];
 const PER_PAGE = 30, MAX_PICTURE = 6e6;
 
 export function adminApi({ store, Bad, text, phoneOf, json, body, notify, HEADERS }) {
@@ -38,7 +39,7 @@ export function adminApi({ store, Bad, text, phoneOf, json, body, notify, HEADER
     const sold = {};
     for (const r of db.prepare("SELECT items FROM orders WHERE status<>'cancelled' AND created>?").all(new Date(Date.now() - 90 * 864e5).toISOString()))
       for (const i of JSON.parse(r.items)) (sold[`${i.id}|${i.bike}`] ??= { name: i.name, bike: BIKES[i.bike]?.name ?? i.bike, qty: 0 }).qty += i.qty;
-    return { counts: countAll(), unread: db.prepare('SELECT COUNT(*) n FROM messages WHERE done=0').get().n, months, sold: Object.values(sold).sort((a, b) => b.qty - a.qty).slice(0, 10), password: auth.source() };
+    return { counts: countAll(), prebook: db.prepare("SELECT COUNT(*) n FROM prebookings WHERE status='new'").get().n, unread: db.prepare('SELECT COUNT(*) n FROM messages WHERE done=0').get().n, months, sold: Object.values(sold).sort((a, b) => b.qty - a.qty).slice(0, 10), password: auth.source() };
   }
   function list(q) {
     const where = [], args = [], status = q.get('status'), find = text(q.get('q'), 60);
@@ -89,7 +90,10 @@ export function adminApi({ store, Bad, text, phoneOf, json, body, notify, HEADER
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Bad('Enter a valid email address.');
     if (!Object.hasOwn(THEMES, String(b.theme))) throw new Bad('Choose a look.');
     const minQty = whole(b.minQty, 'Offer quantity', 20); if (minQty < 1) throw new Bad('Offer quantity must be 1 or more.');
-    return keep({ ...now(), site: { phone, whatsapp, email, instagram: handle(b.instagram), facebook: handle(b.facebook), address: text(b.address, 200), theme: b.theme, notice: text(b.notice, 120), open: b.open !== false, closedNote: text(b.closedNote, 200),
+    const pixel = text(b.pixel, 30).replace(/\s/g, '');
+    if (pixel && !/^\d{8,20}$/.test(pixel)) throw new Bad('The Meta Pixel ID is a number, like 1234567890123456. Find it in Meta Events Manager.');
+    const prebook = { open: b.prebookOpen !== false, offer: text(b.prebookOffer, 160), launch: text(b.prebookLaunch, 60) };
+    return keep({ ...now(), site: { prebook, pixel, phone, whatsapp, email, instagram: handle(b.instagram), facebook: handle(b.facebook), address: text(b.address, 200), theme: b.theme, notice: text(b.notice, 120), open: b.open !== false, closedNote: text(b.closedNote, 200),
       offer: { minQty, amount: whole(b.offer, 'Offer amount') }, fees: { dhaka: whole(b.dhaka, 'Delivery fee'), outside: whole(b.outside, 'Delivery fee') } } });
   }
   const lists = () => Object.fromEntries(Object.entries(BIKES).map(([k, v]) => [k, [...v.designs]]));
@@ -105,7 +109,7 @@ export function adminApi({ store, Bad, text, phoneOf, json, body, notify, HEADER
     if (!old || !isBuiltIn(id)) {
       const art = b.art || old?.art;
       if (!/^\/uploads\/[a-f0-9]{16}\.(png|jpg|webp)$/.test(art || '')) throw new Bad('Add a picture of the design.');
-      Object.assign(p, { art, shade: /^#[0-9a-f]{6}$/i.test(b.shade) ? b.shade : '#333333', text: { line1: '', color: Object.hasOwn(COLORS, String(b.color)) ? b.color : '#ffffff', font: Object.hasOwn(FONTS, String(b.font)) ? b.font : 'anton', place: 'sides' } });
+      Object.assign(p, { art, shade: /^#[0-9a-f]{6}$/i.test(b.shade) ? b.shade : '#333333', text: { line1: '', color: Object.hasOwn(COLORS, String(b.color)) ? b.color : '#ffffff', font: Object.hasOwn(FONTS, String(b.font)) ? b.font : 'royal', place: 'sides' } });
     }
     const on = Array.isArray(b.bikes) ? b.bikes : [], bikes = lists();
     for (const k in bikes) {
@@ -139,6 +143,28 @@ export function adminApi({ store, Bad, text, phoneOf, json, body, notify, HEADER
     return { art: `/uploads/${name}` };
   }
 
+  /* ---------- prebookings ---------- */
+  const pbOf = r => ({ ...r, source: JSON.parse(r.source || '{}') });
+  const sourceName = s => s.utm_campaign || s.utm_source || (s.facebook_click ? 'facebook' : 'direct');
+  function prebookings(q) {
+    const where = [], args = [], status = q.get('status'), find = text(q.get('q'), 60);
+    if (PB_STATUSES.includes(status)) { where.push('status=?'); args.push(status); }
+    if (find) { const like = `%${find.replace(/[\\%_]/g, '\\$&')}%`; where.push("(id LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\')"); args.push(like, like, like); }
+    const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
+    const list = db.prepare(`SELECT * FROM prebookings${w} ORDER BY created DESC LIMIT 1000`).all(...args).map(pbOf);
+    const all = db.prepare('SELECT status, bike, design, source FROM prebookings').all().map(pbOf), tally = f => Object.entries(all.reduce((m, r) => (m[f(r)] = (m[f(r)] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1]);
+    return { list, statuses: PB_STATUSES, counts: Object.fromEntries(PB_STATUSES.map(s => [s, all.filter(r => r.status === s).length])), total: all.length,
+      byBike: tally(r => BIKES[r.bike]?.name ?? r.bike), byDesign: tally(r => PRODUCTS.find(p => p.id === r.design)?.name || 'Not chosen yet'), bySource: tally(r => sourceName(r.source)) };
+  }
+  function editPrebook(b) {
+    const r = db.prepare('SELECT * FROM prebookings WHERE id=?').get(String(b.id)); if (!r) throw new Bad('Prebooking not found.', 404);
+    const status = 'status' in b ? String(b.status) : r.status; if (!PB_STATUSES.includes(status)) throw new Bad('Unknown status.');
+    const note = 'note' in b ? text(b.note, 500) : r.note;
+    db.prepare('UPDATE prebookings SET status=?, note=? WHERE id=?').run(status, note, r.id); return pbOf({ ...r, status, note });
+  }
+  const prebookCsv = res => csv(res, 'prebookings', [['Prebooking', 'Date', 'Status', 'Name', 'Phone', 'Area', 'Bike', 'Design', 'Text', 'Came from', 'Campaign', 'Note'],
+    ...db.prepare('SELECT * FROM prebookings ORDER BY created DESC').all().map(pbOf).map(r => [r.id, r.created.slice(0, 10), r.status, r.name, r.phone, SITE.delivery[r.zone]?.label ?? '', BIKES[r.bike]?.name ?? r.bike, PRODUCTS.find(p => p.id === r.design)?.name ?? '', r.words, r.source.utm_source || (r.source.facebook_click ? 'facebook' : ''), r.source.utm_campaign || '', r.note])]);
+
   return async function (req, res, url, token) {
     const route = `${req.method} ${url.pathname.slice('/api/admin/'.length)}`, ok = (v = { ok: true }) => json(res, 200, v);
     switch (route) {
@@ -149,6 +175,8 @@ export function adminApi({ store, Bad, text, phoneOf, json, body, notify, HEADER
       case 'GET subscribers': return ok({ subscribers: db.prepare('SELECT * FROM subscribers ORDER BY created DESC').all() });
       case 'GET settings': return ok({ settings: now(), telegram: !!get('telegram'), password: auth.source() });
       case 'GET orders.csv': return ordersCsv(res);
+      case 'GET prebookings': return ok(prebookings(url.searchParams));
+      case 'GET prebookings.csv': return prebookCsv(res);
       case 'GET subscribers.csv': return csv(res, 'mailing-list', [['Email', 'Joined'], ...db.prepare('SELECT * FROM subscribers ORDER BY created').all().map(s => [s.email, s.created.slice(0, 10)])]);
       case 'GET backup': {
         const file = store.snapshot(); let data; try { data = await readFile(file); } finally { await rm(file, { force: true }); }
@@ -160,6 +188,8 @@ export function adminApi({ store, Bad, text, phoneOf, json, body, notify, HEADER
     const b = await body(req, 60000);
     switch (route) {
       case 'POST order': return ok({ order: edit(b) });
+      case 'POST prebooking': return ok({ prebooking: editPrebook(b) });
+      case 'POST prebooking/delete': if (!db.prepare('DELETE FROM prebookings WHERE id=?').run(String(b.id)).changes) throw new Bad('Prebooking not found.', 404); return ok();
       case 'POST order/delete': {
         const o = orderOf(b.id); if (!['delivered', 'cancelled'].includes(o.status)) throw new Bad('Only delivered or cancelled orders can be deleted.');
         db.prepare('DELETE FROM orders WHERE id=?').run(o.id); return ok();

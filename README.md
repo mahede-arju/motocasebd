@@ -26,6 +26,17 @@ Forgot it? Run `npm run reset-password`, then restart.
 | Pages | About, shipping, returns, terms and privacy text |
 | Account | Password, backup download |
 
+## Prebooking and ads
+
+`/prebook` is a page made for ads: the customer picks a bike, a design if they like, adds their name and mobile number, and pays nothing.
+Prebookings appear in the admin panel under Prebookings, with call and WhatsApp buttons, a note and status for each, and an Excel download.
+
+- **Links for ads:** Prebookings, "Make a link for an ad". Choose the bike, design and campaign name, and paste the link into the ad. The bike and design are
+  already chosen when the page opens, and each prebooking records the campaign it came from, so you can see which ad works.
+- **Meta Pixel:** paste its ID under Shop settings to let Facebook and Instagram optimise ads for prebookings and orders. Empty means no tracking.
+- **Offer and launch date** on the page, and opening or closing prebooking, are under Shop settings.
+- Ads need the shop online at a public HTTPS address first (see Going live).
+
 ## Settings for the server
 
 Optional. Copy `.env.example` to `.env`, or set them where you host the shop.
@@ -65,8 +76,9 @@ somewhere else as well. It holds customers' names, phone numbers and addresses, 
 - `public/catalog.js`: starting prices and designs. What the owner changes in the panel is stored in the database and laid on top.
 - `public/app.js`: the shop. `public/admin.js`: the admin panel. `public/pages.js`: standard policy text. `public/meta.js`: titles and link previews.
 - `public/cover3d.js`: 3D tanks and the cover on the bike photo. `public/designs.js`: the eight built-in designs as SVG.
-- `public/img/bikes`: bike photos and factory paint per colour. `public/img/covers`: ready-made product pictures.
+- `public/img/bikes`: bike photos in each colour, and one light map per tank. `public/img/covers`: ready-made product pictures.
 - `public/vendor`: three.js (MIT licence).
+- `public/fonts/mc-royal.woff`: the Royal lettering. Ten of its letters are traced from Royal Enfield's lettering, so check you may use it before selling.
 
 `npm test` starts the real server with an empty data folder and checks orders, prices, sign-in and the admin panel's API.
 

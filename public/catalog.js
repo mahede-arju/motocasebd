@@ -7,6 +7,8 @@ export const SITE = {
   phone: '', whatsapp: '', email: '', instagram: '', facebook: '', address: '', // hidden on the site while empty
   notice: '',                  // text for the bar at the top; the offer is shown when this is empty
   open: true, closedNote: '',  // open: false stops new orders
+  prebook: { open: true, offer: 'Prebook now and get ৳500 off when we launch.', launch: '' }, // the /prebook page for ads
+  pixel: '',                    // Meta Pixel ID for Facebook and Instagram ads; empty means no tracking
   offer: { minQty: 2, amount: 1500 }, // once per order; amount 0 turns it off
   delivery: { dhaka: { label: 'Inside Dhaka', fee: 80 }, outside: { label: 'Outside Dhaka', fee: 150 } },
   pages: {},
@@ -29,38 +31,41 @@ export const BIKES = {
 export const PRODUCTS = [
   { id: 'arc-reactor', shade: '#5f0a10', name: 'Arc Reactor', price: 5999, was: 7500, stock: true,
     blurb: 'Deep red and gold panels with a glowing blue ring around the fuel cap.',
-    headline: 'Power on', text: { line1: '', color: '#ffe14d', font: 'anton', place: 'sides' } },
+    headline: 'Power on', text: { line1: '', color: '#ffe14d', font: 'royal', place: 'sides' } },
   { id: 'crimson-spider', shade: '#5c0a10', name: 'Crimson Spider', price: 5999, was: 7500, stock: true,
     blurb: 'A black spider over red webbing, with its legs running down both sides.',
-    headline: 'Eight legs, two wheels', text: { line1: '', color: '#ffffff', font: 'bebas', place: 'sides' } },
+    headline: 'Eight legs, two wheels', text: { line1: '', color: '#ffffff', font: 'royal', place: 'sides' } },
   { id: 'gamma-claw', shade: '#1d4a14', name: 'Gamma Claw', price: 5499, was: 6999, stock: true,
     blurb: 'Three black claw marks edged in purple, torn through bright green.',
-    headline: 'Leave a mark', text: { line1: '', color: '#ffffff', font: 'marker', place: 'sides' } },
+    headline: 'Leave a mark', text: { line1: '', color: '#ffffff', font: 'royal', place: 'sides' } },
   { id: 'night-wings', shade: '#30343b', name: 'Night Wings', price: 5499, was: 6999, stock: true,
     blurb: 'Steel-grey wings spread around the cap on gloss black.',
-    headline: 'Made for the night shift', text: { line1: '', color: '#ffe14d', font: 'bebas', place: 'sides' } },
+    headline: 'Made for the night shift', text: { line1: '', color: '#ffe14d', font: 'royal', place: 'sides' } },
   { id: 'panther-claw', shade: '#2b1a5c', name: 'Panther Claw', price: 5499, was: 6999, stock: true,
     blurb: 'Glowing violet slashes over a dark honeycomb pattern.',
-    headline: 'Quiet, then quick', text: { line1: '', color: '#ffffff', font: 'bebas', place: 'sides' } },
+    headline: 'Quiet, then quick', text: { line1: '', color: '#ffffff', font: 'royal', place: 'sides' } },
   { id: 'symbiote-spider', shade: '#26282c', name: 'Symbiote Spider', price: 5999, was: 7500, stock: true,
     blurb: 'The spider in white on solid black. High contrast from every side.',
-    headline: 'The dark one', text: { line1: '', color: '#ffffff', font: 'anton', place: 'sides' } },
+    headline: 'The dark one', text: { line1: '', color: '#ffffff', font: 'royal', place: 'sides' } },
   { id: 'thunder-strike', shade: '#14294d', name: 'Thunder Strike', price: 5499, was: 6999, stock: true,
     blurb: 'One bright bolt, nose to tail, on midnight blue.',
-    headline: 'Struck once', text: { line1: '', color: '#ffffff', font: 'blackops', place: 'sides' } },
+    headline: 'Struck once', text: { line1: '', color: '#ffffff', font: 'royal', place: 'sides' } },
   { id: 'trickster-horns', shade: '#0a3f2a', name: 'Trickster Horns', price: 5999, was: 7500, stock: true,
     blurb: 'Gold horns curling out of the fuel cap on deep green.',
-    headline: 'Up to no good', text: { line1: '', color: '#ffe14d', font: 'anton', place: 'sides' } },
+    headline: 'Up to no good', text: { line1: '', color: '#ffe14d', font: 'royal', place: 'sides' } },
 ];
 
-// w = rough width of one character relative to font size, used to keep text on the cover.
+// w = rough width of one character relative to font size, used to keep text on the cover. space and gap = extra room between letters and between words.
+// Royal: MotocaseBD Royal (public/fonts). R, O, Y, A, L, E, N, F, I and D are traced from the Royal Enfield lettering;
+// the other letters and the numbers were drawn to match. "Ro", "ld" and a word-starting E join up as in that lettering.
 export const FONTS = {
+  royal:    { label: 'Royal',   css: "'MotocaseBD Royal','Cinzel Decorative','Baloo Da 2',serif", w: 0.78 },
   anton:    { label: 'Block',   css: "'Anton','Baloo Da 2',sans-serif", w: 0.52 },
   bebas:    { label: 'Tall',    css: "'Bebas Neue','Baloo Da 2',sans-serif", w: 0.44 },
   blackops: { label: 'Stencil', css: "'Black Ops One','Baloo Da 2',sans-serif", w: 0.7 },
   marker:   { label: 'Marker',  css: "'Permanent Marker','Baloo Da 2',cursive", w: 0.7 },
   pacifico: { label: 'Script',  css: "'Pacifico','Baloo Da 2',cursive", w: 0.62 },
-  baloo:    { label: 'বাংলা',    css: "'Baloo Da 2',sans-serif", w: 0.66 },
+  baloo:    { label: 'বাংলা',    css: "'Baloo Da 2',sans-serif", w: 0.66, weight: 700 },
 };
 export const COLORS = { '#ffffff': 'White', '#111111': 'Black', '#ce1111': 'Red', '#ffe14d': 'Yellow',
   '#f6edd6': 'Cream', '#1fa35b': 'Green', '#c9ced6': 'Silver', '#1f6fff': 'Blue' };

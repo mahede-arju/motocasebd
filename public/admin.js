@@ -50,7 +50,7 @@ const drawThumbs = () => $$('[data-thumb]').forEach(c => shoot(c, { design: c.da
 /* ---------- sign in ---------- */
 function signIn() {
   document.body.classList.remove('in'); side.hidden = true;
-  el.innerHTML = `<h1>MotocaseBD admin</h1><form id="in"><label class="f"><span>Password</span><input type="password" name="password" required autocomplete="current-password" autofocus></label>${save('Sign in')}</form>
+  el.innerHTML = `<div class="signlogo"><img class="on-dark" src="/img/logo-light.webp" alt="MotocaseBD" width="720" height="182"><img class="on-light" src="/img/logo.webp" alt="MotocaseBD" width="720" height="182"></div><h1>Admin</h1><form id="in"><label class="f"><span>Password</span><input type="password" name="password" required autocomplete="current-password" autofocus></label>${save('Sign in')}</form>
     <p class="muted">The first time, the password is shown in the window the shop runs in.</p>`;
   onForm('#in', async d => { await call('login', d); await start(); });
   $('#in input').focus();
@@ -65,7 +65,7 @@ async function overview() {
     !SITE.open && 'Orders are paused. <a href="#shop">Open the shop again</a>.',
   ].filter(Boolean);
   el.innerHTML = `<div class="head"><h1>Overview</h1></div>${tips.map(t => `<p class="note">${t}</p>`).join('')}
-    <h2>Orders to work on</h2><div class="todo">${[['new', 'to confirm by phone'], ['confirmed', 'to make'], ['making', 'to ship'], ['shipped', 'on the way']].map(([s, t]) => `<a href="#orders?status=${s}"><strong>${c[s]}</strong>${t}</a>`).join('')}<a href="#messages"><strong>${info.unread}</strong>${info.unread === 1 ? 'message' : 'messages'} to answer</a></div>
+    <h2>Orders to work on</h2><div class="todo">${[['new', 'to confirm by phone'], ['confirmed', 'to make'], ['making', 'to ship'], ['shipped', 'on the way']].map(([s, t]) => `<a href="#orders?status=${s}"><strong>${c[s]}</strong>${t}</a>`).join('')}<a href="#prebook?status=new"><strong>${info.prebook}</strong>${info.prebook === 1 ? 'prebooking' : 'prebookings'} to call</a><a href="#messages"><strong>${info.unread}</strong>${info.unread === 1 ? 'message' : 'messages'} to answer</a></div>
     <div class="split"><div><h2>By month</h2>${info.months.length ? `<div class="scroll"><table><tr><th>Month</th><th class="num">Orders</th><th class="num">Delivered</th><th class="num">Cancelled</th><th class="num">Money from delivered orders</th></tr>${info.months.map(m => `<tr><td>${new Date(m.month + '-15').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</td><td class="num">${m.orders}</td><td class="num">${m.delivered}</td><td class="num">${m.cancelled}</td><td class="num">${tk(m.taka)}</td></tr>`).join('')}</table></div>` : '<p class="muted">No orders yet. They show up here as soon as a customer places one.</p>'}</div>
     <div><h2>Most ordered, last 90 days</h2>${info.sold.length ? `<table>${info.sold.map(s => `<tr><td>${esc(s.name)}<br><span class="muted">${esc(s.bike)}</span></td><td class="num">${s.qty}</td></tr>`).join('')}</table>` : '<p class="muted">Nothing sold yet.</p>'}</div></div>`;
 }
@@ -130,7 +130,7 @@ function designs(q) {
 }
 
 function design(id) {
-  const fresh = id === 'new', p = fresh ? { name: '', price: '', was: '', stock: true, headline: '', blurb: '', shade: '#333333', text: { color: '#ffffff', font: 'anton' } } : findProduct(id), own = fresh || !isBuiltIn(id);
+  const fresh = id === 'new', p = fresh ? { name: '', price: '', was: '', stock: true, headline: '', blurb: '', shade: '#333333', text: { color: '#ffffff', font: 'royal' } } : findProduct(id), own = fresh || !isBuiltIn(id);
   if (!p) throw new Error('That design does not exist any more.');
   const on = k => fresh || BIKES[k].designs.includes(id); let art = p.art;
   el.innerHTML = `<div class="head"><h1>${fresh ? 'Add a design' : esc(p.name)}</h1></div><div class="split"><form id="de">
@@ -158,6 +158,46 @@ function design(id) {
   $('#del')?.addEventListener('click', e => { if (confirm(`Delete ${p.name}? Old orders keep their picture.`)) run(e.target, async () => { settle((await call('product/delete', { id })).settings); location.hash = '#designs'; toast('Design deleted.'); }, $('.err', f)); });
 }
 
+/* ---------- prebookings from ads ---------- */
+const PBS = { new: 'New', contacted: 'Contacted', ordered: 'Ordered', cancelled: 'Cancelled' };
+async function prebooks(q) {
+  const status = q.get('status') || '', find = q.get('q') || '', link = o => '#prebook?' + new URLSearchParams(Object.entries({ status, q: find, ...o }).filter(([, v]) => v));
+  const d = await call('prebookings?' + new URLSearchParams({ status, q: find })), name = id => PRODUCTS.find(p => p.id === id)?.name;
+  const tally = (title, rows) => `<div><h2>${title}</h2>${rows.length ? `<table>${rows.slice(0, 8).map(([k, n]) => `<tr><td>${esc(k)}</td><td class="num">${n}</td></tr>`).join('')}</table>` : '<p class="muted">None yet.</p>'}</div>`;
+  const hello = r => `Hello ${r.name}, this is MotocaseBD about your prebooking ${r.id} for the ${BIKES[r.bike]?.name ?? ''}${r.design ? ` (${name(r.design) ?? r.design})` : ''}.`;
+  el.innerHTML = `<div class="head"><h1>Prebookings</h1><div>${d.total ? '<a class="btn line" href="/api/admin/prebookings.csv">Download for Excel</a>' : ''}<a class="btn line" href="/prebook" target="_blank">See the page</a></div></div>
+    ${SITE.prebook?.open === false ? '<p class="note">Prebooking is closed. Open it under <a href="#shop">Shop settings</a>.</p>' : ''}
+    <details class="maker"${d.total ? '' : ' open'}><summary>Make a link for an ad</summary><form id="mk"><div class="row">
+      ${pick('Bike', 'bike', { '': 'Customer chooses', ...Object.fromEntries(Object.entries(BIKES).map(([k, b]) => [k, b.name])) }, '')}
+      ${pick('Design', 'design', { '': 'Customer chooses', ...Object.fromEntries(PRODUCTS.map(p => [p.id, p.name])) }, '')}
+      ${pick('Where the ad runs', 'src', { facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', whatsapp: 'WhatsApp', other: 'Other' }, 'facebook')}
+      ${field('Campaign name', 'camp', 'launch', 'maxlength="40"', 'Shows in the list, so you can compare ads')}</div>
+      <label class="f"><span>Link to put in the ad</span><input id="mkurl" readonly></label><div class="save"><button type="button" class="btn line" id="mkcopy">Copy link</button></div>
+      <p class="muted">Use your real web address once the shop is online. The link opens the prebooking page with the bike and design already chosen, and records which ad brought each person.</p></form></details>
+    <div class="todo">${Object.entries(PBS).map(([k, v]) => `<a href="${link({ status: k })}"><strong>${d.counts[k]}</strong>${v.toLowerCase()}</a>`).join('')}</div>
+    <div class="split">${tally('Bikes', d.byBike)}${tally('Came from', d.bySource)}</div>${tally('Designs', d.byDesign)}
+    <h2>List</h2><nav class="filters" aria-label="Status"><a href="${link({ status: '' })}" ${status ? '' : 'aria-current="true"'}>All ${d.total}</a>${Object.entries(PBS).map(([k, v]) => `<a href="${link({ status: k })}" ${k === status ? 'aria-current="true"' : ''}>${v} ${d.counts[k]}</a>`).join('')}</nav>
+    <form class="find" id="pfind"><input type="search" name="q" value="${esc(find)}" aria-label="Search prebookings" placeholder="Number, name or phone"><button class="btn line">Search</button></form>
+    ${d.list.length ? `<div class="scroll"><table><tr><th>Prebooking</th><th>Customer</th><th>Cover</th><th>Came from</th><th>Status and note</th><th></th></tr>${d.list.map(r => `<tr data-id="${esc(r.id)}"><td><b>${esc(r.id)}</b><br><span class="muted">${when(r.created)}</span></td>
+      <td>${esc(r.name)}<br><span class="muted">${esc(r.phone)}${r.zone ? `, ${esc(SITE.delivery[r.zone]?.label ?? r.zone)}` : ''}</span></td>
+      <td>${esc(BIKES[r.bike]?.name ?? r.bike)}<br><span class="muted">${esc(name(r.design) ?? 'Design not chosen')}${r.words ? `, “${esc(r.words)}”` : ''}</span></td>
+      <td>${esc(r.source.utm_source || (r.source.facebook_click ? 'facebook' : 'direct'))}${r.source.utm_campaign ? `<br><span class="muted">${esc(r.source.utm_campaign)}</span>` : ''}</td>
+      <td><select data-s aria-label="Status of ${esc(r.id)}">${Object.entries(PBS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select><input data-n value="${esc(r.note)}" maxlength="500" placeholder="Note" aria-label="Note for ${esc(r.id)}"></td>
+      <td class="acts"><a class="btn line" target="_blank" rel="noopener" href="https://wa.me/88${esc(r.phone)}?text=${encodeURIComponent(hello(r))}">WhatsApp</a><a class="btn line" href="tel:${esc(r.phone)}">Call</a><button class="lnk" data-del>Delete</button></td></tr>`).join('')}</table></div>`
+      : `<p class="muted">${find || status ? 'No prebookings match.' : 'No prebookings yet. Share the link from your ads and they show up here.'}</p>`}`;
+  const mk = $('#mk'), upd = () => { const v = Object.fromEntries(new FormData(mk)), u = new URL('/prebook', location.origin);
+    for (const [k, x] of [['bike', v.bike], ['design', v.design], ['utm_source', v.src], ['utm_medium', 'paid'], ['utm_campaign', v.camp.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')]]) if (x) u.searchParams.set(k, x);
+    $('#mkurl').value = u.href; };
+  mk.addEventListener('input', upd); upd();
+  $('#mkcopy').onclick = e => run(e.target, async () => { await navigator.clipboard.writeText($('#mkurl').value); toast('Link copied.'); });
+  $('#pfind').addEventListener('submit', e => { e.preventDefault(); location.hash = link({ q: e.target.q.value.trim() }); });
+  for (const tr of $$('tr[data-id]')) {
+    const id = tr.dataset.id, save = b => run(null, async () => { await call('prebooking', { id, ...b }); toast('Saved.'); refresh(); });
+    $('[data-s]', tr).onchange = e => save({ status: e.target.value }); $('[data-n]', tr).onchange = e => save({ note: e.target.value });
+    $('[data-del]', tr).onclick = e => { if (confirm(`Delete prebooking ${id}?`)) run(e.target, async () => { await call('prebooking/delete', { id }); prebooks(q); refresh(); }); };
+  }
+}
+
 /* ---------- messages and mailing list ---------- */
 async function messages() {
   const { messages: l } = await call('messages'), reply = c => { const n = c.replace(/[\s-]/g, '').replace(/^\+?88(?=01)/, ''); return /^01\d{9}$/.test(n) ? `<a class="btn line" target="_blank" rel="noopener" href="https://wa.me/88${n}">WhatsApp</a><a class="btn line" href="tel:${n}">Call</a>` : /^[^\s@]+@[^\s@]+$/.test(c) ? `<a class="btn line" href="mailto:${esc(c)}">Email</a>` : ''; };
@@ -177,10 +217,14 @@ async function shop() {
     ${field('Phone', 'phone', SITE.phone, 'type="tel" placeholder="01712345678"')}${field('WhatsApp', 'whatsapp', SITE.whatsapp, 'type="tel" placeholder="8801712345678"')}${field('Email', 'email', SITE.email, 'type="email"')}${field('Facebook user name', 'facebook', SITE.facebook)}${field('Instagram user name', 'instagram', SITE.instagram)}${field('Address', 'address', SITE.address, 'maxlength="200"')}</div>
     <h2>Offer and delivery</h2><div class="row">${field('Covers needed for the offer', 'minQty', SITE.offer.minQty, 'type="number" min="1" max="20" required')}${field('Taka off per order', 'offer', SITE.offer.amount, 'type="number" min="0" required', '0 turns it off')}${field('Delivery inside Dhaka', 'dhaka', SITE.delivery.dhaka.fee, 'type="number" min="0" required')}${field('Delivery outside Dhaka', 'outside', SITE.delivery.outside.fee, 'type="number" min="0" required')}</div>
     <h2>Look</h2><div class="row">${pick('Colours', 'theme', THEMES, SITE.theme)}${field('Text in the top bar', 'notice', SITE.notice, 'maxlength="120"', 'Empty shows the offer')}</div>
+    <h2>Prebooking page for ads</h2><label class="tick"><input type="checkbox" name="prebookOpen" ${SITE.prebook?.open !== false ? 'checked' : ''}>People can prebook at <a href="/prebook" target="_blank">/prebook</a></label>
+    <div class="row">${field('Offer on the page', 'prebookOffer', SITE.prebook?.offer || '', 'maxlength="160" placeholder="Prebook now and get ৳500 off when we launch."')}${field('Launch date', 'prebookLaunch', SITE.prebook?.launch || '', 'maxlength="60" placeholder="1 February"', 'Optional')}</div>
+    <h2>Facebook and Instagram ads</h2>${field('Meta Pixel ID', 'pixel', SITE.pixel || '', 'inputmode="numeric" maxlength="30" placeholder="1234567890123456"', 'From Meta Events Manager. Empty turns tracking off')}
+    <p class="muted">With the Pixel, Facebook learns who prebooks or orders and shows your ads to more people like them. The privacy page mentions it automatically.</p>
     <h2>Taking orders</h2><label class="tick"><input type="checkbox" name="open" ${SITE.open ? 'checked' : ''}>Customers can place orders</label>${field('What to say while orders are paused', 'closedNote', SITE.closedNote, 'maxlength="200" placeholder="Back after Eid. You can still look around."')}${save()}</form>
     <h2>Order alerts on your phone</h2>${telegram ? '<p>Telegram alerts are on. They contain only the order number and total.</p><div class="save"><button class="btn line" id="toff">Turn off</button></div>' : `<p class="muted">Get a Telegram message for every order. In Telegram, open @BotFather and send /newbot to get a token. Send your new bot any message, then get your chat ID from @userinfobot. Only the order number and total are sent.</p>
     <form id="tg"><div class="row">${field('Bot token', 'token', '', 'required autocomplete="off"')}${field('Chat ID', 'chat', '', 'required autocomplete="off"')}</div>${save('Turn on and send a test')}</form>`}`;
-  onForm('#sh', async (d, f) => { settle((await call('site', { ...d, open: f.open.checked })).settings); toast('Saved. The shop shows it now.'); await shop(); });
+  onForm('#sh', async (d, f) => { settle((await call('site', { ...d, open: f.open.checked, prebookOpen: f.prebookOpen.checked })).settings); toast('Saved. The shop shows it now.'); await shop(); });
   if (telegram) $('#toff').onclick = e => run(e.target, async () => { await call('telegram', { off: true }); shop(); });
   else onForm('#tg', async d => { await call('telegram', d); toast('Alerts are on.'); shop(); });
 }
@@ -201,13 +245,15 @@ async function account() {
 }
 
 /* ---------- frame ---------- */
-const VIEWS = { overview, orders, order, designs, design, messages, mailing, shop, pages, account };
-const MENU = { overview: 'Overview', orders: 'Orders', designs: 'Designs', messages: 'Messages', mailing: 'Mailing list', shop: 'Shop settings', pages: 'Pages', account: 'Account' };
+const VIEWS = { overview, orders, order, prebook: prebooks, designs, design, messages, mailing, shop, pages, account };
+const MENU = { overview: 'Overview', orders: 'Orders', prebook: 'Prebookings', designs: 'Designs', messages: 'Messages', mailing: 'Mailing list', shop: 'Shop settings', pages: 'Pages', account: 'Account' };
 async function refresh() {
   const before = info.counts?.new; info = await call('summary');
-  for (const [k, n] of [['orders', info.counts.new], ['messages', info.unread]]) { const b = $(`#side a[href="#${k}"] b`); if (b) b.textContent = n || ''; }
+  for (const [k, n] of [['orders', info.counts.new], ['prebook', info.prebook], ['messages', info.unread]]) { const b = $(`#side a[href="#${k}"] b`); if (b) b.textContent = n || ''; }
   document.title = `${info.counts.new ? `(${info.counts.new}) ` : ''}Admin | MotocaseBD`;
   if (before !== undefined && info.counts.new > before) toast('New order received.');
+  if (refresh.pb !== undefined && info.prebook > refresh.pb) toast('New prebooking received.');
+  refresh.pb = info.prebook;
 }
 let turn = 0;
 async function route() {
@@ -219,7 +265,7 @@ async function route() {
 }
 async function start() {
   const s = await call('settings'); settle(s.settings);
-  side.innerHTML = `<a class="logo" href="/" target="_blank" title="Open the shop">Motocase<b>BD</b></a>${Object.entries(MENU).map(([k, v]) => `<a href="#${k}">${v}${['orders', 'messages'].includes(k) ? '<b></b>' : ''}</a>`).join('')}<div class="end"><button id="out">Sign out</button></div>`;
+  side.innerHTML = `<a class="logo" href="/" target="_blank" title="Open the shop"><img src="/img/logo-light.webp" alt="MotocaseBD, open the shop" width="720" height="182"></a>${Object.entries(MENU).map(([k, v]) => `<a href="#${k}">${v}${['orders', 'prebook', 'messages'].includes(k) ? '<b></b>' : ''}</a>`).join('')}<div class="end"><button id="out">Sign out</button></div>`;
   side.hidden = false; document.body.classList.add('in');
   $('#out').onclick = e => run(e.target, async () => { await call('logout', {}); signIn(); });
   refresh().catch(() => {}); await route();

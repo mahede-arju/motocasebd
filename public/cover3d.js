@@ -41,7 +41,7 @@ export async function flat(design, custom, bike, scale = 3) {
   x.scale(scale, scale);
   Object.assign(x, { textAlign: 'center', lineJoin: 'round', fillStyle: l.color, strokeStyle: l.edge });
   for (const t of l.lines) {
-    x.save(); x.translate(t.x, t.y); x.rotate(t.turn * Math.PI / 180); x.scale(1, t.squash); x.font = font(t.size); x.lineWidth = t.size * .07;
+    x.save(); x.translate(t.x, t.y); x.rotate(t.turn * Math.PI / 180); x.scale(1, t.squash); x.font = font(t.size); x.letterSpacing = `${t.size * l.space}px`; x.wordSpacing = `${t.size * l.gap}px`; x.lineWidth = t.size * .07;
     x.strokeText(t.s, 0, t.dy); x.fillText(t.s, 0, t.dy); x.restore();
   }
   return c;
@@ -117,8 +117,6 @@ function shell(bike) {
     return { x: side * x, z, s };
   };
   const at = (u, y) => { const p = spot(u, y); return [p.x, 260 - p.s * LONG, p.z - lift]; };
-  // where that point sits in a side photo of the tank: along it, and down from its top edge
-  const photo = (u, y) => { const p = spot(u, y), [top, low] = mix(p.s, S => [S.top, S.low]); return [p.s, top - low < 1 ? .5 : Math.min(1, Math.max(0, (top - p.z) / (top - low)))]; };
   const pos = [], uv = [], idx = [], X = i => MID - ARC + 2 * ARC * i / NX, Y = j => 20 + LONG * (1 - Math.cos(j / NY * Math.PI)) / 2;
   for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
     pos.push(...at(X(i), Y(j))); uv.push(X(i) / 400, 1 - Y(j) / 560);
@@ -130,13 +128,8 @@ function shell(bike) {
   for (let j = 1; j <= E; j++) edge.push(at(MID + ARC, Y(j * NY / E)));
   for (let i = E - 1; i >= 0; i--) end(i, 20 + LONG);
   for (let j = E - 1; j > 0; j--) edge.push(at(MID - ARC, Y(j * NY / E)));
-  // chrome filler cap, moulded to the tank: outer ring, groove, raised lid
-  const ring = capLine(f, 96), cy = 20 + f.cap * LONG, cp = [], ci = [], steps = [[1.02, -1], [1, 3], [.95, 5.5], [.86, 5.5], [.79, 3], [.75, -1], [.71, -1], [.68, 3], [.63, 6.5], [.56, 8.5], [.42, 10.5], [.28, 11.8], [.14, 12.5], [0, 12.7]];
-  steps.forEach(([k, up], r) => ring.forEach(([x, y], i) => { const p = at(MID + (x - MID) * k, cy + (y - cy) * k); cp.push(p[0], p[1], p[2] + up); if (r) { const n = ring.length, a = (r - 1) * n + i, b = (r - 1) * n + (i + 1) % n; ci.push(a, b, a + n, b, b + n, a + n); } }));
-  const lid = mesh(cp, null, ci); if (lid.attributes.normal.getZ(5 * 96) < 0) { for (let i = 0; i < ci.length; i += 3) [ci[i], ci[i + 1]] = [ci[i + 1], ci[i]]; lid.setIndex(ci); lid.computeVertexNormals(); }
-  // inside of the opening at the handlebar neck, in the tank's own paint
-  const wp = [], wu = [], wi = [], R = 4; for (let k = 0; k <= R; k++) for (let i = 0; i <= NX; i++) { const p = at(X(i), 20), t = k / R; wp.push(p[0] * (1 - .16 * t), p[1] - 150 * t, p[2] - 26 * t); wu.push(X(i) / 400, 1 - 60 / 560); if (k < R && i < NX) { const a = k * (NX + 1) + i, b = a + NX + 1; wi.push(a, a + 1, b, a + 1, b + 1, b); } }
-  const s = { geo: mesh(pos, uv, idx), neck: mesh(wp, wu, wi), rim: tube(edge, 4.5), lip: tube(ring.map(([x, y]) => at(x, y)), 3), lid, photo, mask: capMask(f) };
+  const ring = capLine(f, 96);
+  const s = { geo: mesh(pos, uv, idx), rim: tube(edge, 4.5), lip: tube(ring.map(([x, y]) => at(x, y)), 3), mask: capMask(f) };
   shells.set(bike, s);
   return s;
 }
@@ -157,7 +150,7 @@ function skin(canvas, colour = true) {
   if (colour) { t.colorSpace = T.SRGBColorSpace; t.anisotropy = gl.capabilities.getMaxAnisotropy(); }
   return t;
 }
-let gl, scene, cam, group, paint, inside, trim, metal, wall;
+let gl, scene, cam, group, paint, inside, trim;
 function setup() {
   if (gl) return;
   gl = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -171,58 +164,24 @@ function setup() {
   const key = new T.DirectionalLight(0xffffff, 1.5); key.position.set(-500, 700, 900); scene.add(key);
   cam = new T.PerspectiveCamera(22, .8, 100, 5000); cam.position.set(0, 0, 1660);
   paint = new T.MeshPhysicalMaterial({ roughness: .42, metalness: 0, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: .85, alphaTest: .5 });
-  metal = new T.MeshPhysicalMaterial({ color: 0xf2f4f6, metalness: 1, roughness: .1, envMapIntensity: 2.1 });
   inside = new T.MeshStandardMaterial({ color: 0x17181a, roughness: .95, side: T.BackSide, envMapIntensity: .4, alphaTest: .5 });
   trim = new T.MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: .5, clearcoat: .3, envMapIntensity: .8 });
-  wall = new T.MeshStandardMaterial({ color: 0x8a8a8a, roughness: .7, side: T.DoubleSide, envMapIntensity: .5 });
   group = new T.Group(); scene.add(group);
 }
 export const REST = { x: -.2, y: -.62, z: .12 };
-export const VIEWS = { angle: REST, turn: { x: -.82, y: 0, z: .62 }, top: { x: -.04, y: 0, z: 0 }, left: { x: -1.5, y: 0, z: Math.PI / 2 }, right: { x: -1.5, y: 0, z: -Math.PI / 2 } };
+export const VIEWS = { angle: { x: -.82, y: 0, z: .62 }, side: { x: -1.27, y: 0, z: Math.PI / 2 }, other: { x: -1.27, y: 0, z: -Math.PI / 2 }, top: { x: -.04, y: 0, z: 0 }, left: { x: -1.5, y: 0, z: Math.PI / 2 }, right: { x: -1.5, y: 0, z: -Math.PI / 2 } };
 
-// Draws the cover, or, with `before`, the bare tank to the left of the slider and the cover to the right of it.
-function draw(target, bike, tex, turn, w, h, before, cut = 0) {
+function draw(target, bike, tex, turn, w, h) {
   setup();
-  const s = shell(bike), x = Math.round(w * cut);
+  const s = shell(bike);
   gl.setPixelRatio(1); gl.setSize(w, h, false); cam.aspect = w / h; cam.position.z = (cam.aspect > 1 ? 1560 : 1780) * Math.max(1, .8 / cam.aspect); cam.updateProjectionMatrix();
   group.rotation.set(turn.x, turn.y, turn.z);
-  gl.setScissorTest(!!before);
-  const pass = (map, bare, from, wide) => {
-    if (wide <= 0) return;
-    group.clear();
-    paint.map = map; paint.alphaMap = bare ? null : s.mask; inside.alphaMap = bare ? null : s.mask; paint.needsUpdate = inside.needsUpdate = true;
-    group.add(new T.Mesh(s.geo, paint), new T.Mesh(s.geo, inside));
-    if (bare) { wall.map = map; wall.needsUpdate = true; group.add(new T.Mesh(s.lid, metal), new T.Mesh(s.neck, wall)); } else group.add(new T.Mesh(s.rim, trim), new T.Mesh(s.lip, trim));
-    if (before) gl.setScissor(from, 0, wide, h);
-    gl.render(scene, cam);
-  };
-  if (before) pass(before, true, 0, x);
-  pass(tex, false, x, w - x);
+  group.clear();
+  paint.map = tex; paint.alphaMap = inside.alphaMap = s.mask; paint.needsUpdate = inside.needsUpdate = true;
+  group.add(new T.Mesh(s.geo, paint), new T.Mesh(s.geo, inside), new T.Mesh(s.rim, trim), new T.Mesh(s.lip, trim));
+  gl.render(scene, cam);
   target.width = w; target.height = h;
   target.getContext('2d').drawImage(gl.domElement, 0, 0);
-}
-const CROWN = { 'black-gold': '#cf8d5e', 'standard-black': '#d2b566', 'standard-maroon': '#dcae64' }; // Bullet colours with lines on top
-// Factory paint of one bike colour, wrapped from the crown down both sides.
-async function factory(bike, colour) {
-  setup();
-  const i = new Image(); i.src = `/img/bikes/${bike}-${colour}-paint.webp`; await i.decode();
-  const c = document.createElement('canvas'), a = document.createElement('canvas'), W = 1600, H = 1120, U = 1280, V = 640; a.width = U; a.height = V * 2; c.width = W; c.height = H;
-  const ax = a.getContext('2d', { willReadFrequently: true }), cx = c.getContext('2d'); ax.drawImage(i, 0, 0, U, V * 2);
-  const src = ax.getImageData(0, 0, U, V * 2).data, out = cx.createImageData(W, H), { photo } = shell(bike), N = 8, GW = W / N + 1, half = W / 2, grid = [];
-  for (let y = 0; y <= H; y += N) for (let x = 0; x <= W; x += N) grid.push(photo(x / 4, y / 2));
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const gx = x / N | 0, gy = y / N | 0, fx = x / N - gx, fy = y / N - gy, g = gy * GW + gx, o = (y * W + x) * 4;
-    const [u, v] = [0, 1].map(i => (grid[g][i] * (1 - fx) + grid[g + 1][i] * fx) * (1 - fy) + (grid[g + GW][i] * (1 - fx) + grid[g + GW + 1][i] * fx) * fy);
-    const px = u * (U - 1), py = v * (V - 1), x0 = Math.min(U - 2, px | 0), y0 = Math.min(V - 2, py | 0), a = px - x0, b = py - y0, k = ((y0 + (x < half ? 0 : V)) * U + x0) * 4;
-    for (let c = 0; c < 3; c++) out.data[o + c] = (src[k + c] * (1 - a) + src[k + 4 + c] * a) * (1 - b) + (src[k + U * 4 + c] * (1 - a) + src[k + U * 4 + 4 + c] * a) * b;
-    out.data[o + 3] = 255;
-  }
-  cx.putImageData(out, 0, 0);
-  if (CROWN[colour]) { // double line over the top of the tank, round the filler cap
-    cx.setTransform(W / 400, 0, 0, H / 560, 0, 0); cx.strokeStyle = CROWN[colour];
-    for (const [half, front, thick] of [[43, 121, 2.7], [36.5, 129, 1.3]]) { cx.lineWidth = thick; cx.beginPath(); cx.moveTo(MID - half, 560); cx.lineTo(MID - half, 205); cx.bezierCurveTo(MID - half, 150, MID - half * .62, front, MID, front); cx.bezierCurveTo(MID + half * .62, front, MID + half, 150, MID + half, 205); cx.lineTo(MID + half, 560); cx.stroke(); }
-  }
-  return skin(c);
 }
 async function texture(design, custom, bike) {
   setup();
@@ -237,27 +196,24 @@ export function still(target, { design, custom, bike, turn = REST }, w = 560, h 
   return job;
 }
 
-/** A cover the customer can turn by dragging or with the arrow keys. */
+/** A cover the customer can turn by dragging or with the arrow keys. `view` is where it starts. */
 export function viewer(target, opts) {
-  let o = opts, tex, bare, cut = .5, want, turn = { ...(opts.colour ? VIEWS.turn : REST) }, busy = false, again = false, frame = 0;
+  let o = opts, tex, turn = { ...VIEWS[o.view] }, busy = false, again = false, frame = 0, from = null;
   const size = () => { const r = target.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); return [Math.max(2, Math.round(r.width * k)), Math.max(2, Math.round(r.height * k))]; };
-  const paintNow = () => { frame = 0; if (tex && target.isConnected) draw(target, o.bike, tex, turn, ...size(), bare, cut); };
+  const paintNow = () => { frame = 0; if (tex && target.isConnected) draw(target, o.bike, tex, turn, ...size()); };
   const ask = () => { frame ||= requestAnimationFrame(paintNow); };
   const refresh = async () => {
     if (busy) { again = true; return; }
     busy = true;
     try { do { again = false; const t = await texture(o.design, o.custom, o.bike); tex?.dispose(); tex = t; paintNow(); } while (again); } finally { busy = false; }
   };
-  const clamp = (v, a) => Math.max(-a, Math.min(a, v));
-  let from = null;
-  target.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY, turn.x, o.colour ? turn.z : turn.y]; target.setPointerCapture(e.pointerId); });
-  target.addEventListener('pointermove', e => { if (!from) return; if (o.colour) turn.z = from[3] + (e.clientX - from[0]) * .01; else turn.y = clamp(from[3] + (e.clientX - from[0]) * .009, 1.35); turn.x = Math.max(-1.62, Math.min(o.colour ? 0 : .7, from[2] + (e.clientY - from[1]) * .006)); ask(); });
+  target.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY, turn.x, turn.z]; target.setPointerCapture(e.pointerId); });
+  target.addEventListener('pointermove', e => { if (!from) return; turn.z = from[3] + (e.clientX - from[0]) * .01; turn.x = Math.max(-1.62, Math.min(0, from[2] + (e.clientY - from[1]) * .006)); ask(); });
   for (const n of ['pointerup', 'pointercancel']) target.addEventListener(n, () => { from = null; });
-  target.addEventListener('keydown', e => { const d = { ArrowLeft: -.15, ArrowRight: .15 }[e.key]; if (d) { e.preventDefault(); if (o.colour) turn.z += d; else turn.y = clamp(turn.y + d, 1.35); ask(); } });
+  target.addEventListener('keydown', e => { const d = { ArrowLeft: -.15, ArrowRight: .15 }[e.key]; if (d) { e.preventDefault(); turn.z += d; ask(); } });
   const watch = new ResizeObserver(() => { if (target.isConnected) ask(); else watch.disconnect(); });
   watch.observe(target);
-  const stock = async colour => { want = colour; const t = await factory(o.bike, colour); if (want !== colour) { t.dispose(); return; } bare?.dispose(); bare = t; ask(); };
-  return { ready: Promise.all([refresh(), o.colour ? stock(o.colour) : 0]), stock, wipe(v) { cut = v; ask(); }, look(name) { turn = { ...VIEWS[name] }; ask(); }, update(custom) { o = { ...o, custom }; return refresh(); } };
+  return { ready: refresh(), look(name) { turn = { ...VIEWS[name] }; ask(); }, update(custom) { o = { ...o, custom }; return refresh(); } };
 }
 
 /* ---------- cover on the bike photo ---------- */

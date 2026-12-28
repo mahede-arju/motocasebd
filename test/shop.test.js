@@ -106,6 +106,25 @@ test('messages, mailing list, pages, exports and alerts', async () => {
   for (let i = 0; i < 20 && sent.length < 2; i++) await new Promise(r => setTimeout(r, 50));
   assert.equal(sent.length, 2); assert.match(sent[1].text, /New order MC/); assert.ok(!/Rider|0171/.test(sent[1].text));
 });
+test('prebooking from an ad', async () => {
+  const pb = (over = {}) => post('/api/prebook', { name: 'Ad Rider', phone: '01812345678', bike: 'classic', design: 'night-wings', zone: 'outside', words: 'RIDER', source: { utm_source: 'facebook', utm_campaign: 'launch', fbclid: 'x', evil: '<b>' }, ...over });
+  const a = await good(await pb()); assert.match(a.id, /^PB[A-Z0-9]{6}$/);
+  const b = await good(await pb({ design: 'arc-reactor' })); assert.equal(b.id, a.id); assert.ok(b.again);
+  await refused(await pb({ bike: 'scooter' }), 400, /bike/); await refused(await pb({ design: 'nope' }), 400, /design/); await refused(await pb({ phone: '99' }), 400, /mobile/); await refused(await pb({ name: ' ' }), 400, /name/);
+  const l = await good(await get('/api/admin/prebookings')); const r = l.list.find(x => x.id === a.id);
+  assert.equal(r.design, 'arc-reactor'); assert.deepEqual(r.source, { utm_source: 'facebook', utm_campaign: 'launch', facebook_click: true }); assert.ok(l.bySource.some(([k]) => k === 'launch'));
+  await good(await post('/api/admin/prebooking', { id: a.id, status: 'contacted', note: 'called' })); await refused(await post('/api/admin/prebooking', { id: a.id, status: 'lost' }), 400);
+  assert.equal((await good(await get('/api/admin/summary'))).prebook, 0);
+  assert.match(await (await get('/api/admin/prebookings.csv')).text(), /Ad Rider.*01812345678.*Night Wings|Ad Rider.*01812345678.*Arc Reactor/s);
+  for (let i = 0; i < 20 && !sent.some(m => /New prebooking/.test(m.text)); i++) await new Promise(r => setTimeout(r, 50));
+  const m = sent.find(m => /New prebooking/.test(m.text)); assert.ok(m); assert.ok(!/Ad Rider|0181/.test(m.text));
+  assert.match(await (await get('/prebook')).text(), /og:image" content="[^"]+share-prebook\.jpg/);
+  await refused(await post('/api/admin/site', { ...site, pixel: 'abc' }), 400, /Pixel/);
+  await good(await post('/api/admin/site', { ...site, pixel: '1234567890123456', prebookOpen: false }));
+  assert.match((await get('/prebook')).headers.get('content-security-policy'), /connect\.facebook\.net/); await refused(await pb({ phone: '01912345678' }), 503, /closed/);
+  await good(await post('/api/admin/site', site)); assert.ok(!/facebook/.test((await get('/prebook')).headers.get('content-security-policy')));
+  await good(await post('/api/admin/prebooking/delete', { id: a.id }));
+});
 test('everything survives a restart, and sign-in slows down guessing', async () => {
   await stop(); await boot(); assert.ok(!/Temporary/.test(out)); await good(await get('/api/admin/summary'));
   assert.match(await (await get('/settings.js')).text(), /Bring it back/);

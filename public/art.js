@@ -32,10 +32,10 @@ export function layout(custom) {
   const y1 = s1 * .36 - lift, y2 = s1 ? y1 + s2 * 1.35 : s2 * .36;
   const spots = p.sides ? [[74, 90], [326, -90]] : [[200, 0]];
   const dark = c.color === '#111111';
-  return { font: f.css, weight: c.font === 'baloo' ? 700 : 400, color: c.color, edge: dark ? 'rgba(255,255,255,.85)' : 'rgba(0,0,0,.55)',
+  return { font: f.css, weight: f.weight || 400, space: f.space || 0, gap: f.gap || 0, color: c.color, edge: dark ? 'rgba(255,255,255,.85)' : 'rgba(0,0,0,.55)',
     lines: spots.flatMap(([x, turn]) => [[c.line1, s1, y1], [c.line2, s2, y2]].filter(l => l[0]).map(([s, size, dy]) => ({ s, size, dy, x, y: p.y, turn: turn + c.tilt, squash: p.sides ? .62 : 1 }))) };
 }
-const lettering = c => { const l = layout(c); return l.lines.map(t => `<text transform="translate(${t.x} ${t.y}) rotate(${t.turn}) scale(1 ${t.squash})" y="${t.dy.toFixed(1)}" font-size="${t.size.toFixed(1)}" text-anchor="middle" font-weight="${l.weight}" font-family="${l.font}" fill="${l.color}" stroke="${l.edge}" stroke-width="${(t.size * .07).toFixed(1)}" stroke-linejoin="round" paint-order="stroke">${esc(t.s)}</text>`).join(''); };
+const lettering = c => { const l = layout(c); return l.lines.map(t => `<text transform="translate(${t.x} ${t.y}) rotate(${t.turn}) scale(1 ${t.squash})" y="${t.dy.toFixed(1)}" font-size="${t.size.toFixed(1)}" text-anchor="middle" font-weight="${l.weight}" letter-spacing="${(t.size * l.space).toFixed(2)}" word-spacing="${(t.size * l.gap).toFixed(2)}" font-family="${l.font}" fill="${l.color}" stroke="${l.edge}" stroke-width="${(t.size * .07).toFixed(1)}" stroke-linejoin="round" paint-order="stroke">${esc(t.s)}</text>`).join(''); };
 
 // The design carries the Royal Enfield lettering unless the customer's own text goes in that spot.
 export const marked = (design, custom) => { const c = cleanCustom(custom); return !(c.line1.trim() || c.line2.trim()) || c.place !== markPlace(design); };

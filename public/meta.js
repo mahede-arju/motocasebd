@@ -13,10 +13,11 @@ export function metaFor(pathname) {
   if (B && !b) return page(`${B.name} tank covers with your text`, `${productsFor(a).length} tank cover designs for the ${SITE.maker} ${B.name}. Add your name or number, see it in 3D, pay cash on delivery anywhere in Bangladesh.`);
   if (B && b === 'shop' && !c) return page(`All ${B.name} tank covers`, `Every tank cover design for the ${SITE.maker} ${B.name}, with prices. Cash on delivery across Bangladesh.`);
   if (B && b === 'product' && sells(a, c) && !more) { const p = findProduct(c); return page(`${p.name} for ${B.name}`, `${p.blurb} For the ${SITE.maker} ${B.name}. Add your own text and see it in 3D.`, { image: cardOf(p, a), product: p }); }
+  if (a === 'prebook' && !b) return page('Prebook your custom tank cover', `${SITE.prebook?.offer || ''} ${about}`.trim(), { image: '/img/share-prebook.jpg' });
   if (!b && Object.hasOwn(PLAIN, a)) return page(PLAIN[a], about);
   const text = !b && pageOf(a);
   if (text) return page(text[0], about);
   return { found: false, title: 'Page not found' + end, description: about, image };
 }
 export const cardOf = (p, bike) => p.art || `/img/covers/${bike}-${p.id}.webp`;
-export const sitePaths = () => ['/', ...Object.keys(BIKES).flatMap(b => [`/${b}`, `/${b}/shop`, ...BIKES[b].designs.map(d => `/${b}/product/${d}`)]), ...PAGE_IDS.map(p => '/' + p), '/contact', '/track', '/credits'];
+export const sitePaths = () => ['/', ...Object.keys(BIKES).flatMap(b => [`/${b}`, `/${b}/shop`, ...BIKES[b].designs.map(d => `/${b}/product/${d}`)]), ...PAGE_IDS.map(p => '/' + p), '/prebook', '/contact', '/track', '/credits'];

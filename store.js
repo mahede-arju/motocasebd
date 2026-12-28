@@ -15,7 +15,9 @@ CREATE TABLE IF NOT EXISTS subscribers(email TEXT PRIMARY KEY, created TEXT);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, created TEXT, name TEXT, contact TEXT, body TEXT);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INT);
-CREATE INDEX IF NOT EXISTS orders_created ON orders(created);`);
+CREATE TABLE IF NOT EXISTS prebookings(id TEXT PRIMARY KEY, created TEXT, status TEXT, name TEXT, phone TEXT, zone TEXT, bike TEXT, design TEXT, words TEXT, source TEXT, note TEXT DEFAULT '');
+CREATE INDEX IF NOT EXISTS orders_created ON orders(created);
+CREATE INDEX IF NOT EXISTS prebook_phone ON prebookings(phone);`);
   // columns added after the first version
   const add = (table, column, type) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
   for (const c of ['private_note', 'courier', 'tracking']) add('orders', c, "TEXT DEFAULT ''");

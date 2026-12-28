@@ -11,6 +11,20 @@ applySettings(settings);
 document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || SITE.theme;
 
 const $ = (s, r = document) => r.querySelector(s);
+const TAGS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'];
+function cameFrom() {
+  const q = new URLSearchParams(location.search), now = Object.fromEntries(TAGS.filter(k => q.get(k)).map(k => [k, q.get(k).slice(0, 80)]));
+  try { if (Object.keys(now).length && !sessionStorage.getItem('src')) sessionStorage.setItem('src', JSON.stringify(now)); return JSON.parse(sessionStorage.getItem('src') || '{}'); } catch { return now; }
+}
+cameFrom();
+// Meta Pixel for Facebook and Instagram ads, only when the shop owner has added its ID
+const track = (...a) => { try { window.fbq?.(...a); } catch { /* blocked */ } };
+if (/^\d{8,20}$/.test(settings.site?.pixel || '')) {
+  const f = window.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); };
+  Object.assign(f, { push: f, loaded: true, version: '2.0', queue: [] }); window._fbq = f;
+  const s = document.createElement('script'); s.async = true; s.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.append(s);
+  track('init', settings.site.pixel);
+}
 const main = $('#main'), cartEl = $('#cart'), searchEl = $('#search');
 const tk = n => '৳' + n.toLocaleString('en-IN');
 const was = p => (p.was > p.price ? `<s>${tk(p.was)}</s>` : '');
@@ -86,9 +100,9 @@ function turnable(box, o, label) {
   let view, flat = false, now = o.custom;
   const name = c => el.setAttribute('aria-label', `${label(c)}. Use the left and right arrow keys to turn it.`);
   name(now);
-  engine().then(e => { view = e.viewer(el, { ...o, custom: now }); return view.ready; }).catch(() => { flat = true; box.closest('.cov')?.classList.add('flat'); box.innerHTML = cover(o.design, now, label(now), o.bike); });
+  engine().then(e => { view = e.viewer(el, { ...o, custom: now }); return view.ready; }).catch(() => { flat = true; box.closest('.d3')?.classList.add('flat'); box.innerHTML = cover(o.design, now, label(now), o.bike); });
   const set = c => { now = c; if (flat) box.innerHTML = cover(o.design, c, label(c), o.bike); else { name(c); view?.update(c); } };
-  for (const k of ['look', 'stock', 'wipe']) set[k] = v => view?.[k](v);
+  set.look = v => view?.look(v);
   return set;
 }
 
@@ -109,13 +123,12 @@ function save() {
   $('#cartbtn').setAttribute('aria-label', `Cart, ${q} ${q === 1 ? 'item' : 'items'}`);
 }
 
-function add(id, custom) {
+function add(id, custom, qty = 1) {
   custom = cleanCustom(custom);
   const same = cart.find(i => i.id === id && i.bike === bike && JSON.stringify(i.custom) === JSON.stringify(custom));
-  if (same) same.qty = Math.min(10, same.qty + 1);
-  else cart.push({ id, bike, qty: 1, custom });
+  if (same) same.qty = Math.min(10, same.qty + qty);
+  else cart.push({ id, bike, qty, custom });
   save();
-  openCart();
 }
 
 const words = c => [c.line1, c.line2].map(s => s.trim()).filter(Boolean).join(' / ');
@@ -273,7 +286,7 @@ function home() {
   </div><div class="stage" id="stage"></div></div></section>
   <div class="marq" aria-hidden="true"><div>${marq.repeat(4)}</div></div>
   <div class="strip"><h2>Latest drops for the ${B.name}</h2></div>
-  <div class="grid rail" tabindex="0" role="region" aria-label="Latest covers, scrolls sideways">${list.map(card).join('')}</div>
+  <div class="grid">${list.map(card).join('')}</div>
   <div>${list.slice(0, 4).map((p, i) => `<section class="show" style="--shade:${p.shade}"><div class="wrap">
       ${compare(p.id, { ...p.text, line1: SAMPLE }, bike, PHOTOS[bike].colours[(i * 3 + 1) % PHOTOS[bike].colours.length])}
       <div class="txt"><h2>${esc(p.headline)}</h2><p>${esc(p.blurb)}</p><div class="cta"><a class="btn" href="/${bike}/product/${p.id}">Customize ${esc(p.name)}</a><a class="btn line" href="/${bike}/shop">View all</a></div></div>
@@ -330,80 +343,60 @@ function product(id, q) {
   const radios = (name, obj, fn) => `<div class="pick">${Object.entries(obj).map(([k, v]) =>
     `<label><input type="radio" name="${name}" value="${k}" ${s[name] === k ? 'checked' : ''} ${name === 'color' ? `aria-label="${v}"` : ''}>${fn(k, v)}</label>`).join('')}</div>`;
   const colour = colourOf(bike), b = bike;
-  main.innerHTML = `<div class="pdp"><div class="buy"><div><h1>${esc(p.name)}</h1><p>${esc(p.blurb)} For the ${full(bike)}.</p></div>
-    <p class="p">${tk(p.price)}${was(p)}</p><div class="bb"><button type="button" class="btn" id="pull" aria-expanded="false" aria-controls="cz"><span>Customize</span>${icon('<path d="M9 5l7 7-7 7"/>')}</button>
-    <button type="button" class="btn line" id="quick" ${p.stock ? '' : 'disabled'}>${p.stock ? 'Add to cart' : 'Sold out'}</button></div></div>
-  <div class="view" data-tab="cover">
-    <div class="tabs" role="group" aria-label="Preview"><button type="button" data-tab="cover" aria-pressed="true">3D view</button><button type="button" data-tab="bike" aria-pressed="false">On the bike</button></div>
-    <div class="cov" style="--x:50%"><div id="pv"></div><span class="lab">Before</span><span class="lab r">After</span><span class="ln" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></span>
-      <div class="look" role="group" aria-label="Turn to"><button type="button" data-look="turn">Angle</button><button type="button" data-look="top">Top</button><button type="button" data-look="left">Left</button><button type="button" data-look="right">Right</button></div><span class="hint">Drag to turn</span>
-      <input class="wipe" type="range" min="0" max="100" value="50" aria-label="Slide between the tank before and after the cover"></div>
-    <div class="onb">${compare(id, s, bike, colour)}</div>
-    <div class="pt">${swatches(bike, colour.id)}<span class="cn">${colour.name}</span></div></div>
-  <form class="opts" id="cz" hidden><div class="oh"><h2>Customize</h2><button type="button" class="ic" id="tuck" aria-label="Hide the options">${X}</button></div>
+  main.innerHTML = `<div class="pdp"><div class="see">
+    <section class="d3 pane lite" aria-label="The cover in 3D"><div class="tank" id="pv"></div>
+      <div class="look" role="group" aria-label="Turn to">${[['angle', 'Angle'], ['top', 'Top'], ['left', 'Left'], ['right', 'Right']].map(([k, v], i) => `<button type="button" data-look="${k}" aria-pressed="${!i}">${v}</button>`).join('')}</div><span class="hint">Drag to turn</span></section>
+    <section class="onb pane lite" aria-label="On your bike">${compare(id, s, bike, colour)}<div class="pt">${swatches(bike, colour.id)}<span class="cn">${colour.name}</span></div></section></div>
+  <form class="make" id="cz"><section class="cust pane"><h1>${esc(p.name)}</h1><p class="muted">${esc(p.blurb)} For the ${full(bike)}.</p>
     ${field('Your text', 'line1', `placeholder="Name, number or phrase" maxlength="${LIMITS.line1}" autocomplete="off" value="${esc(s.line1)}"`, '<i id="c1"></i>')}
     ${field('Second line (optional)', 'line2', `maxlength="${LIMITS.line2}" autocomplete="off"`, '<i id="c2"></i>')}
-    <fieldset class="f"><legend>Lettering</legend>${radios('font', FONTS, (k, v) => `<span style="font-family:${esc(v.css)}">${v.label}</span>`)}</fieldset>
+    <fieldset class="f"><legend>Lettering</legend>${radios('font', FONTS, (k, v) => `<span style="font-family:${esc(v.css)};font-weight:${v.weight || 400}">${v.label}</span>`)}</fieldset>
     <fieldset class="f"><legend>Colour</legend>${radios('color', COLORS, k => `<span class="sw" style="--c:${k}"></span>`)}</fieldset>
-    <fieldset class="f"><legend>Position<small>Both sides reads best on the bike</small></legend>${radios('place', PLACES, (k, v) => `<span>${v.label}</span>`)}</fieldset>
+    <fieldset class="f"><legend>Position</legend>${radios('place', PLACES, (k, v) => `<span>${v.label}</span>`)}</fieldset>
     <div class="two">
       <label class="f"><span>Size</span><input type="range" name="size" min="50" max="100" value="${s.size}"></label>
       <label class="f"><span>Tilt</span><input type="range" name="tilt" min="-20" max="20" value="${s.tilt}"></label>
-    </div>
+    </div></section>
+    <section class="pay pane" aria-label="Price and order"><p class="p">${tk(p.price)}${was(p)}</p><p class="muted">Your text is included. Delivery is ${tk(SITE.delivery.dhaka.fee)} inside Dhaka and ${tk(SITE.delivery.outside.fee)} outside.</p>
     <label class="ok" id="okl"><input type="checkbox" id="chk"><span id="okt"></span></label>
-    <button class="btn wide" type="submit" ${p.stock ? '' : 'disabled'}>${p.stock ? `Add to cart, ${tk(p.price)}` : 'Sold out'}</button>
+    <div class="bb"><div class="qty"><button type="button" data-n="-1" aria-label="One fewer">−</button><output id="n">1</output><button type="button" data-n="1" aria-label="One more">+</button></div>
+      <button class="btn" type="submit" ${p.stock ? '' : 'disabled'}>${p.stock ? 'Add to cart' : 'Sold out'}</button></div>
+    ${p.stock ? '<button class="btn wide" type="submit" value="now">Buy it now</button>' : ''}
     <p class="err" role="alert"></p>
-    <div><details><summary>What the text costs</summary><p>Nothing extra. It is included in the price, and you can leave both lines empty.</p></details>
-    <details><summary>Delivery and payment</summary><p>${tk(SITE.delivery.dhaka.fee)} inside Dhaka, ${tk(SITE.delivery.outside.fee)} outside. Pay cash on delivery.</p></details></div>
+    <ul class="facts"><li><b>Made for the ${BIKES[bike].name}</b>The design is laid out around the fuel cap and shape of this tank.</li><li><b>We call you first</b>We confirm your text by phone before we make the cover.</li><li><b>Pay when it arrives</b>Cash on delivery, inside and outside Dhaka.</li><li><b>Follow your order</b><a href="/track">Track it</a> with your order number and mobile number.</li></ul></section>
   </form></div>
-  <div class="strip"><h2>More ${BIKES[bike].name} covers</h2></div>
-  <div class="grid rail" tabindex="0" role="region" aria-label="More covers, scrolls sideways">${productsFor(bike).filter(x => x !== p).map(card).join('')}</div>`;
+  <div class="strip"><h2>You may also like</h2></div>
+  <div class="grid">${productsFor(bike).filter(x => x !== p).slice(0, 4).map(card).join('')}</div>
+  <div class="more"><a class="btn line" href="/${bike}/shop">View all ${productsFor(bike).length} ${BIKES[bike].name} covers</a></div>`;
 
   const f = $('#cz'), err = $('.err', f), chk = $('#chk');
   const read = () => cleanCustom(Object.fromEntries(new FormData(f)));
-  const show = turnable($('#pv'), { design: id, custom: s, bike, colour: colour.id }, c => `${p.name}, text: ${words(c) || 'none'}`);
-  const fit = latest(async c => (await engine()).onBike($('.view .cmp canvas'), { design: id, custom: c, bike: b }));
+  const show = turnable($('#pv'), { design: id, custom: s, bike, view: 'angle' }, c => `${p.name} cover in 3D, text: ${words(c) || 'none'}`);
+  const fit = latest(async c => (await engine()).onBike($('.onb .cmp canvas'), { design: id, custom: c, bike: b }));
   const draw = () => {
     const c = read(), w = words(c);
-    show(c);
-    fit(c);
+    show(c); fit(c);
     $('#c1').textContent = `${[...c.line1].length}/${LIMITS.line1}`;
     $('#c2').textContent = `${[...c.line2].length}/${LIMITS.line2}`;
     $('#okt').textContent = `I checked the spelling: ${w}`;
     $('#okl').hidden = !w; // nothing to check on a cover without text
   };
-  // The options stay tucked away until the customer pulls them out.
-  const pull = $('#pull'), open = (on, scroll = true) => {
-    f.hidden = !on;
-    $('.pdp').classList.toggle('open', on);
-    pull.setAttribute('aria-expanded', on);
-    $('span', pull).textContent = on ? 'Hide options' : 'Customize';
-    if (on && scroll && matchMedia('(max-width:860px)').matches) $('.pdp').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' });
-  };
-  const tuck = () => { open(false); pull.focus(); };
-  pull.addEventListener('click', () => open(f.hidden));
-  $('#tuck').addEventListener('click', tuck);
-  f.addEventListener('keydown', e => { if (e.key === 'Escape') tuck(); });
-  $('#quick').addEventListener('click', () => { if (words(read()) && !chk.checked) open(true, false); f.requestSubmit(); });
-  const cov = $('.cov'), knob = $('.cov .ln'), bar = $('.wipe');
-  const wipe = v => { v = Math.max(0, Math.min(100, v)); cov.style.setProperty('--x', v + '%'); bar.value = v; show.wipe(v / 100); };
-  bar.addEventListener('input', () => wipe(+bar.value));
-  knob.addEventListener('pointerdown', e => knob.setPointerCapture(e.pointerId));
-  knob.addEventListener('pointermove', e => { if (knob.hasPointerCapture(e.pointerId)) { const r = cov.getBoundingClientRect(); wipe((e.clientX - r.left) / r.width * 100); } });
-  $('.view').addEventListener('click', e => {
-    const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.look) show.look(t.dataset.look);
-    if (t.dataset.tab) { $('.view').dataset.tab = t.dataset.tab; for (const x of document.querySelectorAll('.tabs button')) x.setAttribute('aria-pressed', x === t); }
-    if (t.dataset.colour) {
-      show.stock(t.dataset.colour);
-      const c = PHOTOS[b].colours.find(x => x.id === t.dataset.colour);
-      try { localStorage.setItem('colour-' + b, c.id); } catch { /* storage blocked */ }
-      const [one, two] = document.querySelectorAll('.view .cmp img');
-      one.src = two.src = photo(b, c.id);
-      one.alt = `${BIKES[b].name} in ${c.name}`;
-      $('.view .cn').textContent = c.name;
-      for (const x of document.querySelectorAll('.view [data-colour]')) x.setAttribute('aria-pressed', x === t);
-    }
+  let qty = 1;
+  $('.d3 .look').addEventListener('click', e => {
+    const t = e.target.closest('[data-look]'); if (!t) return;
+    show.look(t.dataset.look);
+    for (const x of document.querySelectorAll('.d3 [data-look]')) x.setAttribute('aria-pressed', x === t);
+  });
+  for (const x of document.querySelectorAll('[data-n]')) x.addEventListener('click', () => { qty = Math.max(1, Math.min(10, qty + +x.dataset.n)); $('#n').textContent = qty; });
+  $('.onb').addEventListener('click', e => {
+    const t = e.target.closest('[data-colour]'); if (!t) return;
+    const c = PHOTOS[b].colours.find(x => x.id === t.dataset.colour);
+    try { localStorage.setItem('colour-' + b, c.id); } catch { /* storage blocked */ }
+    const [one, two] = document.querySelectorAll('.onb .cmp img');
+    one.src = two.src = photo(b, c.id);
+    one.alt = `${BIKES[b].name} in ${c.name}`;
+    $('.onb .cn').textContent = c.name;
+    for (const x of document.querySelectorAll('.onb [data-colour]')) x.setAttribute('aria-pressed', x === t);
   });
   f.addEventListener('input', e => {
     if (e.target === chk) { err.textContent = ''; return; }
@@ -413,9 +406,10 @@ function product(id, q) {
   f.addEventListener('submit', e => {
     e.preventDefault();
     if (!p.stock) return;
-    if (words(read()) && !chk.checked) { err.textContent = 'Tick the box to confirm your text first.'; chk.focus({ preventScroll: true }); err.scrollIntoView({ block: innerWidth <= 860 ? 'end' : 'center' }); return; }
+    if (words(read()) && !chk.checked) { err.textContent = 'Tick the box to confirm your text first.'; $('#okl').scrollIntoView({ block: 'center' }); chk.focus({ preventScroll: true }); return; }
     err.textContent = '';
-    add(id, read());
+    add(id, read(), qty);
+    if (e.submitter?.value === 'now') { history.pushState(null, '', '/checkout'); route(true); } else openCart();
   });
   draw();
 }
@@ -443,6 +437,7 @@ function checkout() {
   draw();
   form('#co', async d => {
     const o = await post('/api/orders', { ...d, items: cart, total: totals(cart, d.zone).total });
+    track('track', 'Purchase', { value: o.total, currency: 'BDT' });
     cart = [];
     save();
     main.innerHTML = `<div class="wrap page prose"><h1>Order placed</h1><p>Your order number is <b>${esc(o.id)}</b>. Keep it to track your order.</p>
@@ -453,7 +448,7 @@ function checkout() {
 }
 
 const STEPS = { new: 'Order received', confirmed: 'Text confirmed', making: 'Being made', shipped: 'On its way', delivered: 'Delivered' };
-function track() {
+function trackOrder() {
   main.innerHTML = `<div class="wrap page prose"><h1>Track order</h1><form id="tr">
     ${field('Order number', 'id', `required maxlength="20" autocomplete="off" value="${esc(new URLSearchParams(location.search).get('order') || '')}"`)}${field('Mobile number', 'phone', 'required type="tel" autocomplete="tel"')}
     <p><button class="btn" type="submit">Check status</button></p><p class="err" role="alert"></p></form><div id="tro" role="status"></div></div>`;
@@ -482,6 +477,49 @@ function contact() {
   form('#ct', async (d, f) => { await post('/api/messages', d); f.reset(); toast('Message sent.'); });
 }
 
+/* ---------- prebooking, for ads ---------- */
+function prebook() {
+  const q = new URLSearchParams(location.search), PB = SITE.prebook || {}, wa = SITE.whatsapp && `https://wa.me/${SITE.whatsapp}`;
+  if (!PB.open) {
+    main.innerHTML = `<div class="wrap page prose"><h1>Prebooking is closed</h1><p>${esc(SITE.closedNote || 'Thanks for your interest. Prebooking is closed right now.')}</p><p><a class="btn" href="/">See our covers</a>${wa ? ` <a class="btn line" href="${wa}">WhatsApp us</a>` : ''}</p></div>`;
+    return;
+  }
+  let pick = isBike(q.get('bike')) ? q.get('bike') : lastBike();
+  const bikeCard = k => { const c = LANDING[k][0]; return `<label class="pbb"><input type="radio" name="bike" value="${k}" ${k === pick ? 'checked' : ''} required><span><img src="/img/landing/${k}-${c.id}.webp" alt="" width="600" height="400" loading="eager"><b>${BIKES[k].name}</b></span></label>`; };
+  let want = q.get('design') || '';
+  const designs = k => { const has = productsFor(k).some(p => p.id === want); return `<label class="pbd none"><input type="radio" name="design" value="" ${has ? '' : 'checked'}><span><i>?</i><b>Not sure yet</b><small>Help me choose</small></span></label>`
+    + productsFor(k).map(p => `<label class="pbd"><input type="radio" name="design" value="${p.id}" ${has && p.id === want ? 'checked' : ''}><span><img src="${pictures.has(p.id) ? esc(p.art) : `/img/covers/${k}-${p.id}.webp`}" alt="" width="320" height="400" loading="lazy"><b>${esc(p.name)}</b><small>${tk(p.price)}</small></span></label>`).join(''); };
+  main.innerHTML = `<section class="pbh"><div class="wrap"><p class="kick">Prebooking open</p><h1>Your name on your tank</h1>
+    <p>${esc(PB.offer || 'Prebook a custom tank cover now. No payment until it is made.')}</p>${PB.launch ? `<p class="when">Launch: ${esc(PB.launch)}</p>` : ''}</div></section>
+  <form class="wrap pb" id="pb" novalidate>
+    <fieldset><legend><b>1</b>Your bike</legend><div class="pbbikes">${Object.keys(BIKES).map(bikeCard).join('')}</div></fieldset>
+    <fieldset><legend><b>2</b>Pick a design <small>You can change it later</small></legend><div class="pbds" id="pbds">${pick ? designs(pick) : '<p class="muted">Choose your bike first.</p>'}</div></fieldset>
+    <fieldset><legend><b>3</b>Your details</legend><div class="pbf">
+      ${field('Your name', 'name', 'required maxlength="80" autocomplete="name"')}
+      ${field('Mobile number', 'phone', 'required type="tel" inputmode="tel" autocomplete="tel" placeholder="01712345678"', 'We call or WhatsApp this number')}
+      <label class="f"><span>Where are you?</span><select name="zone"><option value="">Choose</option>${Object.entries(SITE.delivery).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></label>
+      ${field('Text you want on it', 'words', 'maxlength="40" autocomplete="off" placeholder="Optional, like your name"')}</div></fieldset>
+    <p class="muted">No payment now. We will contact you to confirm your cover and text before it is made.</p>
+    <button class="btn wide" type="submit">Prebook now</button><p class="err" role="alert"></p>
+    <ul class="pbw"><li>Made for your exact bike</li><li>Your name or number in English or বাংলা</li><li>Cash on delivery all over Bangladesh</li></ul>
+  </form>`;
+  const f = $('#pb');
+  f.addEventListener('change', e => { if (e.target.name === 'design') want = e.target.value; if (e.target.name === 'bike') { pick = e.target.value; setBike(pick); $('#pbds').innerHTML = designs(pick); } });
+  form('#pb', async d => {
+    if (!d.bike) throw new Error('Choose your bike.');
+    if (!d.name.trim()) throw new Error('Enter your name.');
+    const r = await post('/api/prebook', { ...d, source: cameFrom() });
+    track('track', 'Lead', { content_category: d.bike, content_name: d.design || 'not chosen' });
+    const share = encodeURIComponent(`Custom tank covers for Royal Enfield, with your name on them: ${location.origin}/prebook`);
+    main.innerHTML = `<div class="wrap page prose pbok"><h1>${r.again ? 'You are already on the list' : 'You are on the list'}</h1>
+      <p>Your prebooking number is <b>${esc(r.id)}</b>.${r.again ? ' We updated it with your new choice.' : ''}</p>
+      <p>We will call or WhatsApp <b>${esc(d.phone)}</b> to confirm your cover${PB.launch ? ` before the launch (${esc(PB.launch)})` : ''}. There is nothing to pay now.</p>
+      <p><a class="btn" href="/${d.bike}">See the ${BIKES[d.bike].name} covers in 3D</a> <a class="btn line" href="https://wa.me/?text=${share}" target="_blank" rel="noopener">Tell a friend on WhatsApp</a></p>
+      ${wa ? `<p>Questions? <a href="${wa}" target="_blank" rel="noopener">Message us on WhatsApp</a>.</p>` : ''}</div>`;
+    scrollTo(0, 0); main.focus({ preventScroll: true });
+  });
+}
+
 function missing() {
   main.innerHTML = '<div class="wrap page prose"><h1>Page not found</h1><p>That page does not exist.</p><p><a class="btn" href="/shop">Shop covers</a></p></div>';
 }
@@ -491,12 +529,12 @@ const notice = !SITE.open ? SITE.closedNote || 'We are not taking orders right n
 $('#top').innerHTML = `${notice ? `<section class="ann" aria-label="Notice">${esc(notice)}</section>` : ''}
 <header class="bar"><div class="wrap">
   <button class="ico" id="menu" aria-label="Menu" aria-expanded="false">${icon('<path d="M3 6h18M3 12h18M3 18h18"/>')}</button>
-  <a class="logo" href="/">Motocase<b>BD</b></a>
+  <a class="logo" href="/"><img src="/img/logo-light.webp" alt="MotocaseBD home" width="720" height="182"></a>
   <nav aria-label="Main"></nav>
   <a class="chip" href="/" hidden></a><div class="icons"><button class="ico" id="find" aria-label="Search">${icon('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>')}</button>
   <button class="ico" id="cartbtn">${icon('<path d="M5 8h14l1 13H4zM8.5 8a3.5 3.5 0 017 0"/>')}<span class="count"></span></button></div>
 </div></header>`;
-$('#foot').innerHTML = `<div class="wrap cols">
+$('#foot').innerHTML = `<div class="wrap"><a class="flogo" href="/" aria-label="MotocaseBD home"><img class="on-dark" src="/img/logo-light.webp" alt="" width="720" height="182"><img class="on-light" src="/img/logo.webp" alt="" width="720" height="182"></a></div><div class="wrap cols">
   <nav aria-label="Policies"><h2>Shop</h2><a href="/about">About us</a><a href="/privacy">Privacy policy</a><a href="/terms">Terms and conditions</a><a href="/returns">Returns and refunds</a><a href="/shipping">Shipping and delivery</a><a href="/track">Track order</a><a href="/contact">Contact us</a></nav>
   <nav aria-label="Bikes"><h2>Covers by bike</h2>${Object.entries(BIKES).map(([k, b]) => `<a href="/${k}">${b.name}</a>`).join('')}</nav>
   ${ways().length ? `<nav aria-label="Contact"><h2>Talk to us</h2>${ways().join('')}</nav>` : ''}<div class="news"><h2>New designs by email</h2><form id="nl"><div class="join"><input type="email" name="email" required aria-label="Email address" placeholder="Email address" autocomplete="email"><button class="btn" type="submit">Join</button></div><p class="err" role="alert"></p></form></div>
@@ -504,7 +542,7 @@ $('#foot').innerHTML = `<div class="wrap cols">
 form('#nl', async (d, f) => { await post('/api/subscribe', d); f.reset(); toast('You are on the list.'); });
 
 /* ---------- routing ---------- */
-const VIEWS = { '/checkout': checkout, '/track': track, '/contact': contact };
+const VIEWS = { '/checkout': checkout, '/track': trackOrder, '/contact': contact, '/prebook': prebook };
 function route(moved) {
   clearInterval(landingTimer);
   const u = new URL(location.href);
@@ -518,6 +556,8 @@ function route(moved) {
   if (isBike(a)) setBike(a); else bike = path === '/' ? null : lastBike();
 
   document.title = metaFor(path).title;
+  document.body.classList.toggle('focus', path === '/prebook'); // the ad page keeps people on the form
+  track('track', 'PageView');
   $('.bar nav').innerHTML = (bike ? `<a href="/${bike}">Home</a><a href="/${bike}/shop">Shop now</a>` : '')
     + '<a href="/about">About us</a><a href="/contact">Contact us</a><a href="/track">Track order</a>' + (bike ? '<a class="only-m" href="/">Change bike</a>' : '');
   const chip = $('.chip');

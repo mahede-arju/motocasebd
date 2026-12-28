@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { randomInt, createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, BIKES, sells, cleanCustom, findProduct, totals } from './public/catalog.js';
+import { SITE, BIKES, isBike, sells, cleanCustom, findProduct, totals } from './public/catalog.js';
 import { metaFor, sitePaths } from './public/meta.js';
 import { openStore } from './store.js';
 import { adminApi } from './admin-api.js';
@@ -20,10 +20,10 @@ if (process.argv.includes('--reset-password')) {
   process.exit();
 }
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
 const HEADERS = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY',
-  'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
 };
 // Set TRUST_PROXY=1 only when a reverse proxy you control adds the X-Forwarded headers.
 const proxied = !!process.env.TRUST_PROXY;
@@ -87,6 +87,25 @@ function createOrder(b) {
   return { id, total: t.total };
 }
 
+// A prebooking from the ad page. No payment; the shop calls back before launch. The same phone and bike within 30 days updates the first one.
+function prebook(b) {
+  if (!SITE.prebook?.open) throw new Bad('Prebooking is closed right now. Message us and we will let you know when it opens.', 503);
+  const name = text(b.name, 80), phone = phoneOf(b.phone), bike = String(b.bike ?? ''), design = String(b.design ?? ''), zone = String(b.zone ?? ''), words = text(b.words, 40);
+  if (!name) throw new Bad('Enter your name.');
+  if (!isBike(bike)) throw new Bad('Choose your bike.');
+  if (design && !sells(bike, design)) throw new Bad('That design is not available for this bike. Choose another one.');
+  if (zone && !Object.hasOwn(SITE.delivery, zone)) throw new Bad('Choose where you are.');
+  const src = b.source && typeof b.source === 'object' ? b.source : {}, source = {};
+  for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) if (src[k]) source[k] = text(src[k], 80);
+  if (src.fbclid) source.facebook_click = true;
+  const old = db.prepare("SELECT id FROM prebookings WHERE phone=? AND bike=? AND status<>'cancelled' AND created>? ORDER BY created DESC").get(phone, bike, new Date(Date.now() - 30 * 864e5).toISOString());
+  if (old) { db.prepare('UPDATE prebookings SET name=?, zone=?, design=?, words=? WHERE id=?').run(name, zone, design, words, old.id); return { id: old.id, again: true }; }
+  const id = 'PB' + Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[randomInt(31)]).join('');
+  db.prepare('INSERT INTO prebookings(id,created,status,name,phone,zone,bike,design,words,source) VALUES(?,?,?,?,?,?,?,?,?,?)').run(id, new Date().toISOString(), 'new', name, phone, zone, bike, design, words, JSON.stringify(source));
+  notify(`New prebooking ${id}: ${BIKES[bike].name}${design ? ', ' + findProduct(design).name : ''}.`);
+  return { id };
+}
+
 async function api(req, res, url) {
   const route = `${req.method} ${url.pathname}`;
   if (route === 'POST /api/admin/login') {
@@ -117,6 +136,7 @@ async function api(req, res, url) {
     db.prepare('INSERT OR IGNORE INTO subscribers VALUES(?,?)').run(email, new Date().toISOString());
     return json(res, 200, { ok: true });
   }
+  if (route === 'POST /api/prebook') return json(res, 201, prebook(b));
   if (route === 'POST /api/messages') {
     const name = text(b.name, 80), contact = text(b.contact, 120), msg = text(b.body, 2000);
     if (!name || !contact || !msg) throw new Bad('Fill in all three fields.');
@@ -157,7 +177,7 @@ async function files(req, res, url) {
     let info; try { info = await stat(file); data = await readFile(file); } catch { throw new Bad('Not found.', 404); }
     ext = path.extname(file); tag = `"${info.size.toString(36)}-${Math.round(info.mtimeMs).toString(36)}"`;
   }
-  const head = { ...HEADERS, 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: tag, Vary: 'Accept-Encoding' };
+  const head = { ...HEADERS, ...(SITE.pixel && { 'Content-Security-Policy': HEADERS['Content-Security-Policy'].replace("default-src 'self';", "default-src 'self'; script-src 'self' https://connect.facebook.net; connect-src 'self' https://www.facebook.com https://connect.facebook.net;").replace('img-src \'self\' data: blob:;', 'img-src \'self\' data: blob: https://www.facebook.com;') }), 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: tag, Vary: 'Accept-Encoding' };
   if (secure(req)) head['Strict-Transport-Security'] = 'max-age=31536000';
   if (code === 200 && req.headers['if-none-match'] === tag) { res.writeHead(304, head); return res.end(); }
   if (['.html', '.js', '.css', '.svg', '.xml'].includes(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
