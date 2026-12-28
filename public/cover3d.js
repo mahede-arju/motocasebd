@@ -12,10 +12,15 @@ async function uploaded({ art, shade }) {
   const i = await picture(art), c = document.createElement('canvas'), x = c.getContext('2d'), w = 1680 * i.naturalWidth / i.naturalHeight; c.width = 1800; c.height = 1680;
   x.fillStyle = shade; x.fillRect(0, 0, 1800, 1680); x.imageSmoothingQuality = 'high'; x.drawImage(i, 900 - w / 2, 0, w, 1680); return c;
 }
+// A built-in design as plain pixels. Drawing from the SVG itself makes Firefox redraw all of it for every row in wrap(), which freezes the page.
+async function drawn(design, cap, mark) {
+  const i = await picture('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(artSVG(design, cap, mark))), c = document.createElement('canvas'); c.width = 1800; c.height = 1680;
+  c.getContext('2d').drawImage(i, 0, 0, 1800, 1680); return c;
+}
 // The design laid round one bike's tank: true to size over the top, running on down the sides, with the emblem moved to where the fuel cap is.
 async function wrap(design, bike, mark) {
   const f = FORMS[bike], S = 3, FIT = 2.85, tall = capTall(f), cap = 20 + f.cap * LONG, c = document.createElement('canvas'), x = c.getContext('2d'); // FIT = artwork pixels per unit of tank
-  const own = pictures.get(design), img = own ? await uploaded(own) : await picture('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(artSVG(design, [43 * FIT, tall * 3], mark)));
+  const own = pictures.get(design), img = own ? await uploaded(own) : await drawn(design, [43 * FIT, tall * 3], mark);
   const down = [[0, 0], [20, 60], [cap - tall * 1.1, 525 - tall * 3.3], [cap + tall * 1.1, 525 + tall * 3.3], [540, 1620], [560, 1679]];
   c.width = 400 * S; c.height = 560 * S; x.imageSmoothingQuality = 'high';
   for (let y = 0; y < c.height; y++) { const u = (y + .5) / S, half = Math.min(900, 200 / ARC * slice(f, Math.min(1, Math.max(0, (u - 20) / LONG))).len.at(-1) * FIT); x.drawImage(img, 900 - half, Math.min(1678, Math.max(0, curve(down, u) - .5)), half * 2, 1, 0, y, c.width, 1); }

@@ -28,6 +28,8 @@ for (const u of pages) { await p.goto(B + u); await p.waitForTimeout(u.includes(
 await p.goto(B + '/hunter'); await p.waitForFunction(() => document.querySelector('.morph.on'), null, { timeout: 15000 }); await p.waitForTimeout(700);
 const m = () => p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.morph canvas')).getPropertyValue('--m'))); const mid = await m(); await p.waitForTimeout(1800); ok('hero moves smoothly', mid > 2 && mid < 143, mid); ok('hero ends covered', await m() === 145); await p.screenshot({ path: `${root}/shots/${which}-home.png` });
 
+/* wrapping a design must not freeze the page: this took minutes in Firefox once */
+await p.goto(B + '/about'); const took = await p.evaluate(async () => { const { onBike } = await import('/cover3d.js'), t = performance.now(); for (const d of ['crimson-spider', 'panther-claw', 'thunder-strike']) await onBike(document.createElement('canvas'), { design: d, custom: null, bike: 'hunter' }); return Math.round(performance.now() - t); }); console.log('three designs drawn in', took, 'ms'); ok('designs draw quickly', took < 15000, took);
 /* a whole purchase */
 await p.evaluate(() => localStorage.removeItem('cart')); await p.goto(B + '/hunter'); await p.fill('#try', 'রাজা'); await p.click('#go'); await p.waitForSelector('#pull'); await p.waitForTimeout(2500); ok('name carried to product', await p.inputValue('[name=line1]') === 'রাজা');
 await p.screenshot({ path: `${root}/shots/${which}-product.png` });
