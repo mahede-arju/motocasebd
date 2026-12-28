@@ -12,12 +12,12 @@ const server = spawn(process.execPath, ['--no-warnings', 'server.js'], { cwd: ro
 process.on('exit', () => { server.kill(); try { rmSync(dir, { recursive: true, force: true }); } catch { /* still in use on Windows */ } });
 for (let i = 0; i < 50 && !await fetch(B + '/api/health').then(r => r.ok, () => false); i++) await new Promise(r => setTimeout(r, 200));
 let bad = 0, good = 0; const ok = (n, v, more = '') => { if (v) good++; else { bad++; console.log('FAIL', n, more); } }, errs = [];
-const br = await kind.launch(which === 'chromium' ? { args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {});
+const br = await kind.launch(which === 'chromium' ? { args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : which === 'firefox' ? { firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disabled': false } } : {}); // test machines have no graphics card
 const admin = async (path, body) => { const r = await fetch(B + '/api/admin/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: admin.c || '' }, body: JSON.stringify(body) }); if (path === 'login') admin.c = r.headers.get('set-cookie').split(';')[0]; if (!r.ok) throw new Error(path + ' ' + await r.text()); return r.json(); };
 await admin('login', { password: 'testpass' });
 const SITE = { theme: 'asphalt', minQty: 2, offer: 1500, dhaka: 80, outside: 150, open: true }, GAMMA = { id: 'gamma-claw', name: 'Gamma Claw', price: 5499, was: 6999, stock: true, headline: 'Leave a mark', blurb: 'Claws.', bikes: ['hunter', 'classic', 'bullet', 'meteor'] };
 await admin('site', SITE); await admin('product', GAMMA);
-const ctx = async (o = {}) => { const c = await br.newContext({ viewport: { width: 1300, height: 850 }, ...o }), p = await c.newPage(); p.on('pageerror', e => errs.push(p.url() + ' ' + e.message)); p.on('response', r => r.status() >= 400 && !p.expect && errs.push(r.status() + ' ' + r.url())); p.on('console', m => m.type() === 'error' && !/Failed to load|status of|Content Security Policy|Content-Security-Policy/.test(m.text()) && errs.push(p.url() + ' ' + m.text())); return p; };
+const ctx = async (o = {}) => { const c = await br.newContext({ viewport: { width: 1300, height: 850 }, ...o }), p = await c.newPage(); p.on('pageerror', e => errs.push(p.url() + ' ' + e.message)); p.on('response', r => r.status() >= 400 && !p.expect && errs.push(r.status() + ' ' + r.url())); p.on('console', m => m.type() === 'error' && !/Failed to load|status of|WebGL context|Content Security Policy|Content-Security-Policy/.test(m.text()) && errs.push(p.url() + ' ' + m.text())); return p; };
 const p = await ctx();
 
 /* every page: loads, no sideways scroll, accessibility */
